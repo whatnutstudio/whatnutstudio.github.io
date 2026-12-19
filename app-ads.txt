@@ -1,0 +1,2 @@
+# app-ads.txt de WhatNut Studio
+google.com, pub-8101306290769874, DIRECT, f08c47fec0942fa0

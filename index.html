@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatNut Studio</title>
+<meta name="description" content="WhatNut Studio : petits jeux mobiles en pixel art, faits au Québec.">
+<style>
+:root{--bg:#140f22;--ink:#f6ead2;--mute:#b6a6c9;--gold:#ffd23f;--card:#231a38;--line:#4a3d66}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 20px 48px}
+header{text-align:center;margin-bottom:28px}
+header img{width:160px;height:auto;image-rendering:auto}
+h1{font-size:28px;margin:12px 0 4px;letter-spacing:.04em}
+header p{color:var(--mute);margin:0}
+.jeu{background:var(--card);border:2px solid var(--line);overflow:hidden;margin:24px 0}
+.jeu img.b{display:block;width:100%;height:auto;image-rendering:pixelated}
+.jeu .t{display:flex;gap:16px;align-items:center;padding:16px}
+.jeu .t img{width:64px;height:64px;image-rendering:pixelated;border-radius:14px}
+.jeu h2{margin:0;font-size:22px}.jeu p{margin:4px 0 0;color:var(--mute)}
+.liens{display:flex;flex-wrap:wrap;gap:10px;padding:0 16px 16px}
+a{color:var(--gold)}
+.bt{display:inline-block;padding:10px 14px;background:var(--gold);color:#2a1640;text-decoration:none;font-weight:700}
+.bt.s{background:transparent;color:var(--ink);border:2px solid var(--line)}
+footer{color:var(--mute);font-size:14px;text-align:center;margin-top:36px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img src="img/logo.png" alt="Logo WhatNut Studio : un point d'interrogation dont le point est une noix">
+  <h1>WhatNut Studio</h1>
+  <p>Petits jeux mobiles en pixel art, faits au Québec.</p>
+</header>
+
+<section class="jeu">
+  <img class="b" src="img/pixelune-banniere.png" alt="Pixelune : trie le sable, remplis les pots !">
+  <div class="t"><img src="img/pixelune-icone.png" alt=""><div><h2>Pixelune</h2><p>Casse-tête de tri de sable coloré en pixel art. 10 mondes, des niveaux à l'infini et un défi chaque jour.</p></div></div>
+  <div class="liens">
+    <!-- Remplace le # par le lien Google Play une fois le jeu publié -->
+    <a class="bt" href="#">Bientôt sur Google Play</a>
+    <a class="bt s" href="pixelune/confidentialite.html">Politique de confidentialité</a>
+  </div>
+</section>
+
+<footer>
+  <p>Contact : <a href="mailto:whatnutstudiomobile@gmail.com">whatnutstudiomobile@gmail.com</a></p>
+  <p>© 2026 WhatNut Studio</p>
+</footer>
+</main>
+</body>
+</html>
