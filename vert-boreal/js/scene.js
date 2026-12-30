@@ -47,7 +47,7 @@ const _z=new T.Vector3(0,0,1),_n=new T.Vector3();
 export class Scene{
   constructor(canvas,q=1){
     const r=this.r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.92;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;
-    this.s=new T.Scene();this.cam=new T.PerspectiveCamera(46,1,.08,2600);this.t=0;this.U={uT:{value:0},uSun:{value:new T.Vector3()},uSunC:{value:new T.Color()},uTop:{value:new T.Color()},uHor:{value:new T.Color()},uCl:{value:.5},uNoise:{value:textures().noise},uGrid:{value:0},uPin:{value:new T.Vector2()},uWind:{value:new T.Vector2(1,0)}};
+    this.s=new T.Scene();this.cam=new T.PerspectiveCamera(46,1,.08,2600);this.t=0;this.U={uT:{value:0},uSun:{value:new T.Vector3()},uSunC:{value:new T.Color()},uTop:{value:new T.Color()},uHor:{value:new T.Color()},uCl:{value:.5},uNoise:{value:textures().noise},uGrid:{value:0},uGd:{value:new T.Vector4(1,0,0,0)},uPin:{value:new T.Vector2()},uWind:{value:new T.Vector2(1,0)}};
     this.sun=new T.DirectionalLight('#fff',3);this.sun.castShadow=true;const sh=this.sun.shadow;sh.mapSize.set(1536,1536);sh.camera.left=sh.camera.bottom=-3.4;sh.camera.right=sh.camera.top=3.4;sh.camera.near=1;sh.camera.far=30;sh.bias=-.0006;sh.normalBias=.012;sh.radius=2.5;
     this.hemi=new T.HemisphereLight('#fff','#fff',1);this.s.add(this.sun,this.sun.target,this.hemi);this.s.fog=new T.FogExp2('#fff',.001);
     this.mkSky();this.mkBall();this.fxs=new FX(this);this.post=new Post(r);this.sunS=new T.Vector3();this.rt=new T.WebGLRenderTarget(512,512,{type:T.HalfFloatType,samples:0});this.vc=new T.PerspectiveCamera();this.U.uRef={value:this.rt.texture};this.U.uRM={value:new T.Matrix4()};this.U.uRy={value:-9999};this.U.uBall={value:new T.Vector3(0,-99,0)};this.q=q;this.pr=0;this.fit()}
@@ -111,13 +111,13 @@ export class Scene{
     const m=129,P2=new Float32Array(m*m*3),N2=new Float32Array(m*m*3),i2=[],h2=new Float32Array(m*m);
     for(let j=0;j<m;j++)for(let i=0;i<m;i++){const x=A0+i*.5,z=B0+j*.5,a=j*m+i,edge=i==0||j==0||i==m-1||j==m-1;h2[a]=edge?this.gridH(x,z):c.height(x,z);const n=c.normal(x,z,.25);P2.set([x,h2[a],z],a*3);N2.set(n,a*3);if(i<m-1&&j<m-1)i2.push(a,a+m,a+1,a+1,a+m,a+m+1)}
     this.h2=h2;
-    const mat=new T.MeshLambertMaterial({color:'#fff'}),U=this.U,GT=groundTextures(),UN={uMap:{value:map},uSh:{value:shT},uAux:{value:aux},uG:{value:GT.gcol},uGn:{value:GT.gnor},uSand:{value:GT.sand},uNoise:U.uNoise,uBox:{value:new T.Vector4(X0,Z0,W,D)},uGrid:U.uGrid,uT:U.uT,uPin:U.uPin,uSun:U.uSun,uSunC:U.uSunC,uWind:U.uWind,uBall:U.uBall};this.UN=UN;
+    const mat=new T.MeshLambertMaterial({color:'#fff'}),U=this.U,GT=groundTextures(),UN={uMap:{value:map},uSh:{value:shT},uAux:{value:aux},uG:{value:GT.gcol},uGn:{value:GT.gnor},uSand:{value:GT.sand},uNoise:U.uNoise,uBox:{value:new T.Vector4(X0,Z0,W,D)},uGrid:U.uGrid,uGd:U.uGd,uT:U.uT,uPin:U.uPin,uSun:U.uSun,uSunC:U.uSunC,uWind:U.uWind,uBall:U.uBall};this.UN=UN;
     mat.onBeforeCompile=s=>{Object.assign(s.uniforms,UN);
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vNw;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vNw=normal;');
-      s.fragmentShader=patchLight(s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vNw;uniform float uGrid;uniform vec2 uPin;'+GROUND)
+      s.fragmentShader=patchLight(s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vNw;uniform float uGrid;uniform vec4 uGd;uniform vec2 uPin;'+GROUND)
       .replace('#include <color_fragment>','float dst=length(vW-cameraPosition);diffuseColor.rgb*=ground(vW,vNw,dst);'))
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
-if(uGrid>.01&&gGm>.01){float a=1.1;vec2 q=vW.xz/a,f=abs(fract(q-.5)-.5)*a;float w=clamp(dst*.0011,.006,.05);vec2 L=smoothstep(w*1.7,w*.5,f);vec2 sl=vNw.xz/vNw.y;
+if(uGrid>.01&&gGm>.01){float a=1.;mat2 gr=mat2(uGd.x,-uGd.y,uGd.y,uGd.x);vec2 q=gr*(vW.xz-uGd.zw)/a,f=abs(fract(q-.5)-.5)*a;float w=clamp(dst*.0011,.006,.05);vec2 L=smoothstep(w*1.7,w*.5,f);vec2 sl=gr*(vNw.xz/vNw.y);
  float ss=length(sl);vec3 hc=mix(vec3(.25,.65,1.),vec3(1.,.95,.3),smoothstep(.006,.022,ss));hc=mix(hc,vec3(1.,.22,.12),smoothstep(.022,.045,ss));
  float ph=fract(uT*.55+dot(floor(q),vec2(.37,.61)));float bd=w*2.6;vec2 mv=clamp(sl*32.,-1.,1.)*(ph-.5)*1.1;
  vec2 e=(fract(q)-.5)*a;float b1=smoothstep(bd,bd*.4,length(vec2(e.x-mv.x,min(f.y,9.))));float b2=smoothstep(bd,bd*.4,length(vec2(min(f.x,9.),e.y-mv.y)));
@@ -226,6 +226,8 @@ if(uGrid>.01&&gGm>.01){float a=1.1;vec2 q=vW.xz/a,f=abs(fract(q-.5)-.5)*a;float 
       M.compose(p.set(X,this.meshH(X,Z)-.004,Z),q.setFromAxisAngle(Y,r()*6.3),s.set(w*(1+d*.030),h,w*(1+d*.030)));this.tu.setMatrixAt(n,M);const v=r(),sh=1;const dy=r()<.16;co.setRGB(dy?.150:.062+.052*v,dy?.158:.118+.058*v,dy?.070:.032+.016*v);this.tu.setColorAt(n,co);n++}
     this.tu.count=n;this.tu.instanceMatrix.needsUpdate=true;if(this.tu.instanceColor)this.tu.instanceColor.needsUpdate=true}
   // ---------------------------------------------------------------- à chaque image
+  // quadrillé du vert : aligné sur la visée du joueur, une ligne passe par la balle
+  gridTo(aim,x,z){this.U.uGd.value.set(cos(aim),sin(aim),x,z)}
   setBall(p,air,spin){const b=this.ball,dy=this.c?this.meshH(p[0],p[2])-this.c.height(p[0],p[2]):0,k=clamp(1-(p[1]-this.c.height(p[0],p[2]))/3),d=this.cam.position.distanceTo(b.position),sc=clamp(d*.062,1,12);
     b.position.set(p[0],p[1]+dy*k+.02135*sc,p[2]);b.scale.setScalar(sc);if(spin)b.rotateOnWorldAxis(new T.Vector3(spin[2]||.001,0,-spin[0]).normalize(),hypot(spin[0],spin[2])*.4);
     // ombre : elle glisse à l'opposé du soleil et rapetisse à mesure que la balle monte

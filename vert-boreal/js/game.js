@@ -25,7 +25,7 @@ function useClub(){const c=club(),k=getClub(c.type);if(me.club!==k)me.setClub(k)
   me.pose(0);placeMe();$('cn').textContent=c.n;upd()}
 // golfeur placé pour que la balle soit au bout du bâton
 function placeG(g,x,y,z,dir){const b=g.ball();g.root.rotation.y=PI/2-dir;const s=sin(g.root.rotation.y),c=cos(g.root.rotation.y),wx=b.x*c+b.z*s,wz=-b.x*s+b.z*c;g.root.position.set(x-wx,0,z-wz);const fy=sc.meshH(x-wx,z-wz);g.root.position.y=y+clamp(fy-y,-.3,.3)*.7}
-function placeMe(){sc.ball.visible=true;const p=ball.p;placeG(me,p[0],sc.meshH(p[0],p[2])+(teeing()?.03:0),p[2],G.aim);sc.focusShadow(me.root.position.x+sin(G.aim)*.2,me.root.position.y,me.root.position.z);
+function placeMe(){sc.ball.visible=true;const p=ball.p;sc.gridTo(G.aim,p[0],p[2]);placeG(me,p[0],sc.meshH(p[0],p[2])+(teeing()?.03:0),p[2],G.aim);sc.focusShadow(me.root.position.x+sin(G.aim)*.2,me.root.position.y,me.root.position.z);
   const t=teeing();sc.tee.visible=t;sc.tee.position.set(p[0],sc.meshH(p[0],p[2])+.018,p[2]);sc.tee.rotation.set(0,0,0);sc.tee.scale.setScalar(1);sc.fxs.tv=null}
 const teeing=()=>ball.surf=='tee'&&(club().type=='driver'||club().type=='wood');
 const pinD=()=>hypot(G.c.px-ball.p[0],G.c.pz-ball.p[2]);
@@ -56,15 +56,36 @@ function upd(){ // aperçu de trajectoire et distances affichées
   const q=min(1,max(.05,d>mx?1:G.tgP));const b=new Ball(null);b.p=[p[0],500,p[2]];const k=launch(q,0);b.hit(k.v,k.la,G.aim,k.rpm,k.side);const path=[],off=500-p[1];
   for(let i=0;i<1000;i++){b.step(1/50);const y=b.p[1]-off;path.push([b.p[0],y,b.p[2]]);if(b.v[1]<0&&y<=G.c.height(b.p[0],b.p[2]))break}
   const a=pts.geometry.attributes.position,n=path.length;for(let i=0;i<46;i++){const e=path[min(n-1,(i+1)/46*n|0)];a.setXYZ(i,e[0],e[1],e[2])}a.needsUpdate=true;pts.visible=true;pts.material.size=3.5;const e=path[n-1];G.tgt=e;ring.visible=true;ring.position.set(e[0],sc.meshH(e[0],e[2])+.15,e[2]);ring.scale.setScalar(clamp(hypot(e[0]-p[0],e[2]-p[2])*.022,.35,3.6));mapDot()}
+// angle du pouce (degrés, + = vers la droite) → draw ou fade. Jusqu'à 12°, c'est un effet contrôlé : la balle part
+// un peu de l'autre côté et revient. Au-delà, l'excédent devient un vrai crochet ou un slice.
+const CTRL=12,shape=(a,f=1)=>{const s=Math.sign(a),m=abs(a),c=min(m,CTRL),x=max(0,m-CTRL);return{side:s*(c*1.70+x*.80*f),dir:s*(-c*.33+x*.62*f)}};
+const shName=a=>{const m=abs(a),d=a<0;return m<1.5?'Tout droit':m<=5?(d?'Léger draw':'Léger fade'):m<=CTRL?(d?'Draw':'Fade'):(d?'Crochet !':'Slice !')};
 function launch(p,err){const c=club(),g=gear(),L=LIE[ball.surf],s=G.spin,over=max(0,p-1);
   let la=c.la-s[1]*-3.2,rpm=c.rpm*L[1]*g.spin*(1-s[1]*.45)*(p<.6?.75+.42*p:1);if(ball.surf=='sand')la+=3;la=max(6,la);
-  const f=g.f*(1+over*9)*(1+L[2]*.6);return{v:speedFor(c,max(2,min(1.05,p)*c.carry*(1+g.d)*L[0]),la,rpm),la,rpm,side:s[0]*13+err*.85*f,dir:err*.21*f*PI/180*1.6}}
+  const f=g.f*(1+over*9)*(1+L[2]*.6);return{v:speedFor(c,max(2,min(1.05,p)*c.carry*(1+g.d)*L[0]),la,rpm),la,rpm,side:s[0]*13+shape(err,f).side,dir:shape(err,f).dir*PI/180}}
 // ================================================================ élan au doigt
-const inp={};
+const inp={},tr={p:[],on:false,done:0,ang:0};
+const TC=$('trace'),tx=TC.getContext('2d');function traceFit(){const d=min(2,devicePixelRatio||1);TC.width=innerWidth*d;TC.height=innerHeight*d;tx.setTransform(d,0,0,d,0,0)}traceFit();addEventListener('resize',traceFit);
+const lowest=()=>{let k=0;const e=tr.fi??tr.p.length;for(let i=0;i<min(e+1,tr.p.length);i++)if(tr.p[i][1]>=tr.p[k][1])k=i;return k};
+function drawTrace(){if(!tr.on&&!tr.shown)return;tx.clearRect(0,0,innerWidth,innerHeight);tr.shown=false;if(!tr.on||tr.p.length<2)return;
+  const age=tr.done?(performance.now()-tr.done)/1000:0,A=tr.done?clamp(1.7-age):1;if(A<=0){tr.on=false;return}tr.shown=true;const pt=club().type=='putter'&&G.st!='fly'||G.shot&&tr.done&&G.shot.club.type=='putter',k=lowest(),L=tr.p[k],end=tr.p[tr.p.length-1],H=min(330,L[1]-60),rad=PI/180;
+  tx.save();tx.globalAlpha=A;tx.lineCap=tx.lineJoin='round';
+  // couloirs : draw à gauche, fade à droite, axe droit au centre
+  if(!pt){const fan=(a,b,c)=>{tx.fillStyle=c;tx.beginPath();tx.moveTo(L[0],L[1]);for(let i=0;i<=6;i++){const t=(a+(b-a)*i/6)*rad;tx.lineTo(L[0]+sin(t)*H,L[1]-cos(t)*H)}tx.fill()};fan(-CTRL,-1.5,'#4db4ff30');fan(1.5,CTRL,'#ffb03a30');
+    tx.font='800 17px "Barlow Condensed",sans-serif';tx.textAlign='center';for(const[a,n,c]of[[-CTRL*.62,'DRAW','#9ad6ff'],[CTRL*.62,'FADE','#ffd08a']]){tx.fillStyle=c;tx.save();tx.translate(L[0]+sin(a*rad)*(H+12),L[1]-cos(a*rad)*(H+12));tx.rotate(a*rad);tx.fillText(n,a<0?-6:6,0);tx.restore()}}
+  tx.setLineDash([7,8]);tx.strokeStyle='#ffffffb0';tx.lineWidth=2;tx.beginPath();tx.moveTo(L[0],L[1]);tx.lineTo(L[0],L[1]-H);tx.stroke();tx.setLineDash([]);
+  const path=(a,b)=>{tx.beginPath();for(let i=a;i<=b;i++){const p=tr.p[i],q=tr.p[Math.max(a,i-1)];i==a?tx.moveTo(p[0],p[1]):tx.quadraticCurveTo(q[0],q[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}const e=tr.p[b];tx.lineTo(e[0],e[1])};
+  // descente (montée de l'élan), puis poussée
+  path(0,k);tx.strokeStyle='#f5f4ec70';tx.lineWidth=5;tx.stroke();
+  const dy=L[1]-end[1];if(k<tr.p.length-1&&dy>8){const live=atan2(end[0]-L[0],dy)*180/PI,a=tr.done?tr.ang:live,m=abs(a),col=pt?(m<2.6?'#7dffb0':'#ffd23c'):m<1.5?'#7dffb0':m>CTRL?'#ff5a45':a<0?'#4db4ff':'#ffb03a';
+    path(k,tr.p.length-1);tx.strokeStyle=col+'55';tx.lineWidth=22;tx.stroke();path(k,tr.p.length-1);tx.strokeStyle=col;tx.lineWidth=8;tx.stroke();path(k,tr.p.length-1);tx.strokeStyle='#fff';tx.lineWidth=2.5;tx.stroke();
+    tx.fillStyle='#fff';tx.beginPath();tx.arc(end[0],end[1],8,0,7);tx.fill()}
+  tx.fillStyle='#fff';tx.beginPath();tx.arc(L[0],L[1],5,0,7);tx.fill();tx.restore()}
+const trAdd=e=>{for(const q of(e.getCoalescedEvents?.()||[e]).concat(e)){const l=tr.p[tr.p.length-1];if(!l||hypot(q.clientX-l[0],q.clientY-l[1])>1.5)tr.p.push([q.clientX,q.clientY])}if(tr.p.length>420)tr.p.splice(1,1)};
 function down(e){S.unlock();if(e.target.closest&&e.target.closest('button,#map,.scr'))return;if(G.st=='fly'){G.speed=3.5;return}if(G.st!='aim'||inp.id!=null)return;
   const H=innerHeight;inp.id=e.pointerId;inp.x=inp.x0=e.clientX;inp.y=inp.y0=e.clientY;inp.m=e.clientY>H*.60&&!G.view?'swing':'aim';inp.h=[[e.clientX,e.clientY,e.timeStamp]];inp.full=min(H*.27,230,H-e.clientY-14);if(inp.full<110&&inp.m=='swing'){inp.y0=min(e.clientY,H-124);inp.full=110}
-  if(inp.m=='swing'){G.pull=0;meter(true)}}
-function move(e){if(e.pointerId!==inp.id)return;const x=e.clientX,y=e.clientY,t=e.timeStamp;
+  if(inp.m=='swing'){G.pull=0;meter(true);Object.assign(tr,{p:[[e.clientX,e.clientY]],on:true,done:0,ang:0,id:e.pointerId,fi:undefined})}}
+function move(e){if(tr.on&&e.pointerId===tr.id&&(!tr.done||performance.now()-tr.done<260))trAdd(e);if(e.pointerId!==inp.id)return;const x=e.clientX,y=e.clientY,t=e.timeStamp;
   if(inp.m=='aim'){const k=G.putt?.10:G.view?.35:.42;G.aim+=(x-inp.x)/innerWidth*k*(innerWidth>innerHeight?1.6:1);inp.x=x;G.dirty=true;return}
   inp.h.push([x,y,t]);if(inp.h.length>40)inp.h.shift();const pull=clamp((y-inp.y0)/inp.full,0,1.12);
   // départ du mouvement rapide vers le haut ?
@@ -74,14 +95,14 @@ function move(e){if(e.pointerId!==inp.id)return;const x=e.clientX,y=e.clientY,t=
     if(!inp.fire){inp.fire=lo;inp.pow=clamp((lo[1]-inp.y0)/inp.full,.03,1.12)}}
   if(inp.fire){const f=inp.fire,dy=f[1]-y;if(dy>max(46,inp.pow*inp.full*.75)){shoot(inp.pow,atan2(x-f[0],dy)*180/PI);return}if(vy<.05&&t-f[2]>420)inp.fire=null;return}
   G.pull=pull;meter(true)}
-function up(e){if(e.pointerId!==inp.id)return;
-  if(inp.m=='swing'&&!inp.fire&&G.st=='aim'){let lo=inp.h[0];for(const q of inp.h)if(q[1]>=lo[1])lo=q;const dy=lo[1]-e.clientY,pw=clamp((lo[1]-inp.y0)/inp.full,0,1.12);if(pw>.03&&dy>max(34,pw*inp.full*.5)&&dy/max(1,e.timeStamp-lo[2])>.28){inp.fire=lo;inp.pow=pw}}if(inp.fire&&inp.fire[1]-e.clientY>26){const f=inp.fire;shoot(inp.pow,atan2(e.clientX-f[0],f[1]-e.clientY)*180/PI);return}inp.id=null;inp.fire=null;if(inp.m=='swing'&&G.st=='aim'){G.pull=0;meter(false)}}
-addEventListener('pointerdown',down);addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',e=>{if(e.pointerId===inp.id){inp.id=null;inp.fire=null;if(G.st=='aim'){G.pull=0;meter(false)}}});
+function up(e){if(e.pointerId===tr.id)tr.id=null;if(e.pointerId!==inp.id)return;
+  if(inp.m=='swing'&&!inp.fire&&G.st=='aim'){let lo=inp.h[0];for(const q of inp.h)if(q[1]>=lo[1])lo=q;const dy=lo[1]-e.clientY,pw=clamp((lo[1]-inp.y0)/inp.full,0,1.12);if(pw>.03&&dy>max(34,pw*inp.full*.5)&&dy/max(1,e.timeStamp-lo[2])>.28){inp.fire=lo;inp.pow=pw}}if(inp.fire&&inp.fire[1]-e.clientY>26){const f=inp.fire;shoot(inp.pow,atan2(e.clientX-f[0],f[1]-e.clientY)*180/PI);return}inp.id=null;inp.fire=null;if(inp.m=='swing'&&G.st=='aim'){G.pull=0;meter(false);tr.on=false;tr.shown=true}}
+addEventListener('pointerdown',down);addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',e=>{if(e.pointerId===inp.id){inp.id=null;inp.fire=null;tr.on=false;tr.shown=true;if(G.st=='aim'){G.pull=0;meter(false)}}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function meter(on){const m=$('meter');m.classList.toggle('on',on);hud.classList.toggle('pull',on);if(!on)return;const p=G.pull,k=100/1.12;m.querySelector('.fill').style.cssText=`height:${p*k}%;background:${p>1.005?'var(--red)':p>.92?'var(--gold)':'var(--leaf)'}`;m.querySelector('.hun').style.top=k+'%';const pt=club().type=='putter';const tg=m.querySelector('.tg');tg.style.top=(pt?clamp((pinD()+.25)/G.range):G.tgP)*k+'%';
   const b=m.querySelector('b');b.style.top=p*k+'%';b.textContent=p<.02?'':pt?nf(p*G.range*PI2)+' pi':round(carryAt(min(p,1.05))*VG)+' vg'}
-function shoot(p,ang){inp.id=null;inp.fire=null;meter(false);const dead=2.6,e=abs(ang)<dead?0:(ang-Math.sign(ang)*dead);const c=club();G.shot={p,err:clamp(e,-22,22),club:c};G.st='swing';G.sw=0;G.top=clamp(c.type=='putter'?.25+p*.75:.30+p*.70,0,1);G.top0=clamp(p,0,1);G.top=c.type=='putter'?G.top0:G.top0;hud.classList.add('busy');pts.visible=ring.visible=false;cadLine.visible=false;S.whoosh(c.type=='putter'?0:p);
-  if(!e)flash('Parfait !',null,700);if(net&&G.mode=='net')net.send({t:'sw',p:[...ball.p],dir:G.aim,cl:c.type,top:G.top})}
+function shoot(p,ang){inp.id=null;inp.fire=null;meter(false);const c=club(),pu=c.type=='putter',dead=pu?2.6:1.5,e=abs(ang)<dead?0:pu?ang-Math.sign(ang)*dead:ang;G.shot={p,err:clamp(e,-26,26),club:c};G.st='swing';G.sw=0;G.top=clamp(c.type=='putter'?.25+p*.75:.30+p*.70,0,1);G.top0=clamp(p,0,1);G.top=c.type=='putter'?G.top0:G.top0;hud.classList.add('busy');pts.visible=ring.visible=false;cadLine.visible=false;S.whoosh(c.type=='putter'?0:p);
+  if(pu){if(!e)flash('Parfait !',null,700)}else flash(e?shName(e):'Parfait !',e?`${round(abs(e))}° vers la ${e<0?'gauche':'droite'}`:'Tout droit',1100);tr.fi=tr.p.length;if(!tr.done)tr.done=performance.now();tr.ang=e;if(net&&G.mode=='net')net.send({t:'sw',p:[...ball.p],dir:G.aim,cl:c.type,top:G.top})}
 function strike(){const s=G.shot,c=s.club,g=gear();const onTee=teeing();G.strokes++;G.from=[...ball.p];G.fromS=ball.surf;S.hit(c.type,s.p);ball.ev=[];ball.lip=0;ball.pinned=0;ball.wind=[sin(G.wind.a)*G.wind.s,-cos(G.wind.a)*G.wind.s];
   if(c.type=='putter')ball.putt(puttSpeed(min(1.1,s.p)*G.range),G.aim+s.err*.10*g.pf*PI/180);
   else{const k=launch(s.p,s.err);ball.hit(k.v,k.la,G.aim+k.dir,k.rpm,k.side);const f=[sin(G.aim),-cos(G.aim)];const pw=.45+.55*min(1,s.p);if(ball.surf=='sand')sc.fx('sand',ball.p,f,pw);else if(c.type!='driver')sc.fx(ball.surf=='rough'||ball.surf=='deep'?'rough':'divot',ball.p,f,ball.surf=='tee'?pw*.6:pw);else sc.fx('land',ball.p,f,.35)}
@@ -91,7 +112,7 @@ function strike(){const s=G.shot,c=s.club,g=gear();const onTee=teeing();G.stroke
 let last=0,ft=[],netT=0;
 function loop(now){requestAnimationFrame(loop);let dt=min(.05,(now-last)/1000||.016);const raw=now-last;last=now;
   if(document.visibilityState=='visible'&&raw<200){ft.push(raw);if(ft.length>=90){const a=ft.reduce((x,y)=>x+y)/ft.length;ft=[];if(!P.q)sc.adapt(a)}}
-  step(dt);sc.frame(dt)}
+  step(dt);sc.frame(dt);drawTrace()}
 function step(dt){const br=sin(sc.t*1.7)*.6;
   if(G.st=='menu'){menuAnim(dt);return}
   if(!G.c)return;
@@ -128,14 +149,14 @@ let fT;function flash(a,b,ms=1300){const m=$('msg');m.textContent=a||'';if(b){co
 // ================================================================ caméras
 function camAim(){const p=ball.p,s=sin(G.aim),c=cos(G.aim),wide=sc.cam.aspect>1,h=sc.meshH(p[0],p[2]);
   if(G.view&&G.tgt){const t=G.tgt,D=clamp(pinD()*.16,14,34);cam.gp.set(t[0]-s*D,max(sc.meshH(t[0]-s*D,t[2]+c*D)+D*.5,t[1]+D*.62),t[2]+c*D);cam.gt.set(t[0]+s*4,t[1],t[2]-c*4);cam.k=3.2;return}
-  const B=G.putt?3.9:wide?4.6:5.3,L=G.putt?.32:-.42,Hh=G.putt?1.55:1.72+clamp((h-G.c.py)*.13,0,2.4);const x=p[0]-s*B+c*L,z=p[2]+c*B+s*L;cam.gp.set(x,max(h+Hh,sc.meshH(x,z)+.9),z);
-  const far=G.putt?min(9,pinD()+1):30,tx=p[0]+s*far+c*L*(G.putt?-.35:1),tz=p[2]-c*far+s*L*(G.putt?-.35:1);const up=G.putt?-.05:wide?.4:-1.2;cam.gt.set(tx,mix(h,G.putt?sc.meshH(tx,tz):h+clamp((G.c.height(p[0]+s*90,p[2]-c*90)-h)*.33,-7,7),G.putt?.6:1)+up,tz);cam.k=G.swi?4:5.5}
+  const B=G.putt?3.9:wide?4.6:5.3,L=G.putt?.22:-.42,Hh=G.putt?1.55:1.72+clamp((h-G.c.py)*.13,0,2.4);const x=p[0]-s*B+c*L,z=p[2]+c*B+s*L;cam.gp.set(x,max(h+Hh,sc.meshH(x,z)+.9),z);
+  const far=G.putt?min(9,pinD()+1):30,tx=p[0]+s*far+c*L,tz=p[2]-c*far+s*L;const up=G.putt?-.05:wide?.4:-1.2;cam.gt.set(tx,mix(h,G.putt?sc.meshH(tx,tz):h+clamp((G.c.height(p[0]+s*90,p[2]-c*90)-h)*.33,-7,7),G.putt?.6:1)+up,tz);cam.k=G.swi?4:5.5}
 // respiration de la caméra, inclinaison dans les courbes, champ qui s'ouvre avec la vitesse
 const lf={f:0,r:0};function life(dt){const t=sc.t,fl=G.st=='fly'&&ball.mode=='air',v=ball.v,sp=fl?hypot(...v):0,a=(fl?.05:.013)*(G.putt?.45:1),k=1-Math.exp(-dt*2.2);sc.cam.position.x+=(sin(t*.63)+.5*sin(t*1.37+1))*a;sc.cam.position.y+=(sin(t*.81+2)+.4*sin(t*1.9))*a*.7;sc.cam.position.z+=(sin(t*.55+4)+.5*sin(t*1.21))*a;
   const cd=G.cd??G.aim,cv=fl&&G.flyT>.8?clamp((v[0]*cos(cd)+v[2]*sin(cd))*.012,-.05,.05):0;lf.r+=(cv-lf.r)*k;lf.f+=((fl&&G.big?min(9,sp*.13):0)-(G.st=='swing'&&!G.putt?1.6:0)-lf.f)*k;const f=sc.fov+lf.f;if(abs(f-sc.cam.fov)>.01){sc.cam.fov=f;sc.cam.updateProjectionMatrix()}sc.cam.lookAt(cam.t);sc.cam.rotateZ(-lf.r)
   sc.tf=G.st=='fly'?1:max(0,(sc.tf??1)-dt*.8)}
 function camStep(dt){const p=ball.p;
-  if(G.st=='fly'||G.st=='after'&&!G.end){const v=ball.v,sp=hypot(v[0],v[2]);if(sp>.6){const a=atan2(v[0],-v[2]);let d=a-(G.cd??G.aim);while(d>PI)d-=2*PI;while(d<-PI)d+=2*PI;G.cd=(G.cd??G.aim)+d*(1-Math.exp(-dt*2.5))}
+  if(G.st=='fly'||G.st=='after'&&!G.end){const v=ball.v,sp=hypot(v[0],v[2]);if(sp>.6){const hd=atan2(v[0],-v[2]);let dq=hd-G.aim;while(dq>PI)dq-=2*PI;while(dq<-PI)dq+=2*PI;const a=G.big&&ball.mode=='air'?G.aim+dq*.30:hd;let d=a-(G.cd??G.aim);while(d>PI)d-=2*PI;while(d<-PI)d+=2*PI;G.cd=(G.cd??G.aim)+d*(1-Math.exp(-dt*2.5))}
     const a=G.cd??G.aim;if(G.putt){const m=clamp(G.flyT*.6);cam.gp.set(mix(cam.gp.x,p[0]-sin(G.aim)*2.4,m*.06),sc.meshH(cam.p.x,cam.p.z)+1.35,mix(cam.gp.z,p[2]+cos(G.aim)*2.4,m*.06));cam.gt.lerp(V(mix(p[0],G.c.px,.35),p[1]+.1,mix(p[2],G.c.pz,.35)),.12);cam.k=4}
     else if(G.flyT<(G.big?.75:.35)){cam.gt.lerp(V(...p),.25);cam.k=9}
     else{const al=max(0,p[1]-G.c.height(p[0],p[2])),near=G.big?1:.62,B=(8+al*.42)*near,x=p[0]-sin(a)*B,z=p[2]+cos(a)*B;cam.gp.set(x,max(sc.meshH(x,z)+1.7,p[1]+2.2*near+al*.10),z);cam.gt.set(p[0]+sin(a)*5,p[1]+(al>3?-1:.1),p[2]-cos(a)*5);cam.k=ball.mode=='air'?3.4:2.4}}
@@ -225,7 +246,7 @@ function menuAnim(dt){G.mt=(G.mt||0)+dt;const t=G.mt%8.5;let u;if(t<1.4)u=0;else
   const p=ball.p,r=me.root.position,sv=G.shopV,ck=sv&&G.shopT=='sac',a=sv?G.aim-1.35+(G.shopA||0):G.aim-.42+sin(G.mt*.12)*.25,R=ck?1.25:sv?4.7:5.6;let cx=r.x+cos(G.aim)*.3,cz=r.z+sin(G.aim)*.3,cy=r.y;
   if(ck){cx=p[0];cz=p[2];cy=p[1]}const x=cx-sin(a)*R,z=cz+cos(a)*R;cam.gp.set(x,max(sc.meshH(x,z)+.4,cy+(ck?.62:sv?1.35:1.25)),z);cam.gt.set(cx,cy+(ck?-.30:sv?-.02:.55),cz);cam.k=dt?3:1e3;if(!dt){snap()}sc.setBall(p,0,null);if(ck)sc.ball.visible=sc.blob.visible=false;else sc.ball.visible=true;cam.p.lerp(cam.gp,1-Math.exp(-dt*3));cam.t.lerp(cam.gt,1-Math.exp(-dt*3));if(sc.cam.fov!=sc.fov){sc.cam.fov=sc.fov;sc.cam.updateProjectionMatrix()}sc.cam.position.copy(cam.p);sc.cam.lookAt(cam.t)}
 function playM(){show(`<div class="scr panel"><div class="sheet"><div class="hd"><button data-a="home2">◀</button><h2 style="flex:1">Jouer</h2></div><button class="bt go" data-a="p9">Parcours complet, 9 trous</button>${P.best9?`<p class="ct">Ton record : ${P.best9} coups (${rel(P.best9-HOLES.reduce((a,h)=>a+h.par,0))})</p>`:''}<button class="bt" data-a="p3">Partie rapide, 3 trous</button><h3>Pratiquer un trou</h3><div class="hg">${HOLES.map((h,i)=>`<button data-a="h${i}"><b>${i+1}</b>Par ${h.par}${P.holes[i]?` · record ${P.holes[i]}`:''}<br>${esc(h.n)}</button>`).join('')}</div></div></div>`)}
-function help(){show(`<div class="scr panel"><div class="sheet"><h2>Comment jouer</h2><div class="it"><b>1</b><div><b>Vise</b>Glisse ton doigt de gauche à droite en haut de l'écran. Le cercle blanc montre où la balle tombe s'il n'y a pas de vent.</div><span></span></div><div class="it"><b>2</b><div><b>Monte ton élan</b>Pose ton doigt dans le bas de l'écran et tire vers le bas. Arrête à la ligne rouge « Cible ».</div><span></span></div><div class="it"><b>3</b><div><b>Frappe</b>Pousse vers le haut d'un coup sec, le plus droit possible. De travers, la balle part de travers.</div><span></span></div><div class="it"><b>4</b><div><b>Donne de l'effet</b>Touche la balle blanche pour choisir où la frapper : dessous pour freiner, sur le côté pour la courber.</div><span></span></div><div class="it"><b>5</b><div><b>Lis le vert</b>Les points glissent dans le sens de la pente. Bleu : presque plat. Rouge : ça casse fort.</div><span></span></div><button class="bt go" data-a="${G.mode=='menu'?'home2':'close'}">C'est beau</button></div></div>`)}
+function help(){show(`<div class="scr panel"><div class="sheet"><h2>Comment jouer</h2><div class="it"><b>1</b><div><b>Vise</b>Glisse ton doigt de gauche à droite en haut de l'écran. Le cercle blanc montre où la balle tombe s'il n'y a pas de vent.</div><span></span></div><div class="it"><b>2</b><div><b>Monte ton élan</b>Pose ton doigt dans le bas de l'écran et tire vers le bas. Arrête à la ligne rouge « Cible ».</div><span></span></div><div class="it"><b>3</b><div><b>Frappe</b>Pousse vers le haut d'un coup sec. Tout droit : balle droite. Un peu vers la gauche : draw. Un peu vers la droite : fade. Trop de travers : crochet ou slice.</div><span></span></div><div class="it"><b>4</b><div><b>Donne de l'effet</b>Touche la balle blanche pour choisir où la frapper : dessous pour freiner, sur le côté pour la courber.</div><span></span></div><div class="it"><b>5</b><div><b>Lis le vert</b>Les points glissent dans le sens de la pente. Bleu : presque plat. Rouge : ça casse fort.</div><span></span></div><button class="bt go" data-a="${G.mode=='menu'?'home2':'close'}">C'est beau</button></div></div>`)}
 const TABS={corps:'Corps',haut:'Haut',bas:'Bas',tete:'Tête',pieds:'Pieds et gant',sac:'Bâtons',balles:'Balles'};
 const own=k=>!COST[k]||P.owned[k];
 function shop(tab){tab=TABS[tab]?tab:G.shopT||'haut';const ch=G.shopT!=tab;G.shopT=tab;if(!G.shopV)G.shopA=0;G.shopV=1;const cl=getClub(tab=='sac'?'driver':'iron');if(me.club!==cl){me.setClub(cl);me.pose(0);placeMe();sc.tee.visible=false}
