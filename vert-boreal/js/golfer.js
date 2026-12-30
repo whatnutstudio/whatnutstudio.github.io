@@ -81,6 +81,11 @@ export class Golfer{
     info.bones.forEach((n,i)=>{const p=info.parent[i];if(p<0){this.bones[i].position.copy(this.J[i]);this.root.add(this.bones[i])}else{this.bones[i].position.copy(this.J[i]).sub(this.J[p]);this.bones[p].add(this.bones[i])}});
     const g=this.geo=geo.clone();g.setAttribute('color',new T.BufferAttribute(new Uint8Array(ps.length/2*3),3,true));
     this.ps=ps;this.mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:0,side:T.DoubleSide});
+    this.mat.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>','#include <begin_vertex>\nvR=position;');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vR;float h3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 a=vec4(0.,1.,57.,113.);vec4 n=i.x+i.y*57.+i.z*113.+a.xxzz*0.+vec4(0.,1.,57.,58.);vec4 q=fract(sin(n)*43758.5),r=fract(sin(n+113.)*43758.5);vec4 m=mix(q,r,f.z);return mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y);}`)
+      .replace('#include <color_fragment>','#include <color_fragment>\nfloat fo=h3(vR*vec3(9.,5.,9.))*.6+h3(vR*vec3(26.,11.,26.))*.4;float wv=sin(vR.y*1500.)*sin((vR.x+vR.z)*1500.);float nd=exp(-length(vViewPosition)*.35);diffuseColor.rgb*=.84+.30*fo+wv*.05*nd;')
+      .replace('#include <opaque_fragment>','{vec3 e=normalize(vViewPosition);outgoingLight+=diffuseColor.rgb*vec3(.55,.68,.85)*pow(1.-max(dot(normalize(normal),e),0.),3.)*.55;}\n#include <opaque_fragment>')};
     this.mesh=new T.SkinnedMesh(g,this.mat);this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;
     this.root.add(this.mesh);this.root.updateMatrixWorld(true);this.mesh.bind(new T.Skeleton(this.bones));
     this.wq=info.bones.map(()=>Q());this.wp=this.J.map(j=>j.clone());

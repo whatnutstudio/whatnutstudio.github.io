@@ -1,5 +1,5 @@
 // Sauvegarde locale, boutique et défis.
-const K='vertboreal1',D={coins:0,rounds:0,birdies:0,eagles:0,aces:0,longest:0,best9:null,holes:{},owned:{set0:1,ball0:1,putt0:1},set:0,ball:0,putt:0,sex:'male',polo:0,cap:0,skin:1,name:'',daily:{},mute:0,tut:0};
+const K='vertboreal1',D={coins:0,rounds:0,birdies:0,eagles:0,aces:0,longest:0,best9:null,holes:{},owned:{set0:1,ball0:1,putt0:1},set:0,ball:0,putt:0,sex:'male',polo:0,cap:0,skin:1,name:'',daily:{},mute:0,q:0,tut:0};
 let S;try{S=Object.assign({},D,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){S={...D}}
 S.owned=Object.assign({},D.owned,S.owned);
 export const P=S;export const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
