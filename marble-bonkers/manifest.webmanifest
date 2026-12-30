@@ -1,0 +1,23 @@
+{
+  "name": "Marble Bonkers",
+  "short_name": "Marble Bonkers",
+  "description": "Course de billes en 3D par WhatNut Studio",
+  "lang": "fr-CA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "background_color": "#0c0a18",
+  "theme_color": "#0c0a18",
+  "icons": [
+    {
+      "src": "icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
