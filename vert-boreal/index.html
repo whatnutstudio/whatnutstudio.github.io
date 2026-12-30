@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Vert Boréal</title>
+<meta name="description" content="Vert Boréal : golf 3D sur un parcours original de 9 trous dans la forêt boréale, par WhatNut Studio. Solo, défi du jour ou en ligne avec un code.">
+<meta name="theme-color" content="#0e2a21">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-512.png"><link rel="apple-touch-icon" href="icone-512.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div class="top">
+    <div class="card hole"><b id="hn"></b><span id="hi"></span><span id="hs"></span></div>
+    <div class="card dist"><b id="pd"></b><span id="pe"></span></div>
+    <div class="card wind"><svg viewBox="0 0 40 40" id="wa"><path d="M20 4 31 30 20 24 9 30Z"/></svg><b id="wv"></b></div>
+    <button class="ico" id="menuB" aria-label="Pause"><i></i></button>
+  </div>
+  <canvas id="map" width="90" height="170" aria-label="Carte du trou"></canvas>
+  <div id="lie"></div>
+  <div id="others"></div>
+  <div id="msg" role="status"></div>
+  <div class="side"><button class="pill" id="viewB">Voir la cible</button><button class="pill" id="cadB">Conseil du caddie</button><button class="pill warn" id="dropB">Dégager (+1)</button></div>
+  <div id="meter"><div class="fill"></div><div class="tg"></div><div class="hun"></div><b></b></div>
+  <div class="bottom" id="ctl">
+    <div class="club"><button id="cl-" aria-label="Bâton plus long">◀</button><div><b id="cn"></b><span id="cd"></span></div><button id="cl+" aria-label="Bâton plus court">▶</button></div>
+    <button id="spin" aria-label="Effet : touche où frapper la balle"><i></i></button>
+  </div>
+  <div id="pad"><i></i><span>Tire vers le bas, puis pousse vers le haut</span></div>
+</div>
+<div id="ui"></div>
+<div id="load"><div><h1>Vert Boréal</h1><p>On tond les allées…</p></div></div>
+<script src="lib/peerjs.min.js" defer></script>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

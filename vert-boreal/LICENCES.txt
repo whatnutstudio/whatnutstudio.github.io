@@ -1,0 +1,4 @@
+Vert Boréal © 2026 WhatNut Studio
+Three.js : licence MIT, © Three.js Authors (threejs.org)
+PeerJS : licence MIT, © Michelle Bu, Eric Zhang et contributeurs (peerjs.com)
+Corps des golfeurs : dérivé du maillage de base MakeHuman, versé au domaine public (CC0 1.0)
