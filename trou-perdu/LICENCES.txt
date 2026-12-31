@@ -1,0 +1,5 @@
+Trou Perdu, © 2026 WhatNut Studio
+
+three.js : licence MIT, © three.js authors
+PeerJS : licence MIT, © Michelle Bu, Eric Zhang et contributeurs
+Polices Caprasimo et Figtree : SIL Open Font License 1.1 (Google Fonts)

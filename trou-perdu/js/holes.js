@@ -1,0 +1,11 @@
+// Les 5 mondes ; leurs trous sont dans holes2.js
+import { FORET, CIEL, LAVE, ABYSSES, GIVRE } from './holes2.js';
+import { PARS } from './pars.js';
+export const WORLDS = [
+  { id: 'foret', n: 'Le Boisé des géants', d: 'Champignons, vieux chênes et lucioles', holes: FORET },
+  { id: 'ciel', n: "L'archipel des nuages", d: 'Îles volantes, marbre blanc et cascades', holes: CIEL },
+  { id: 'lave', n: 'La forge du dragon', d: 'Lave, basalte et marteaux géants', holes: LAVE },
+  { id: 'abysses', n: 'Les abysses', d: 'Cité engloutie, coraux et méduses', holes: ABYSSES },
+  { id: 'givre', n: 'Le palais de givre', d: 'Neige, cristaux et aurores boréales', holes: GIVRE }];
+WORLDS.forEach((w, i) => w.holes.forEach((o, k) => o.par = PARS[i]?.[k] || 3));
+export const build = (w, h) => { const o = WORLDS[w].holes[h], c = o.make().done(); c.name = o.n; c.par = o.par; return c; };
