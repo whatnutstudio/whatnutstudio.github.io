@@ -8,4 +8,4 @@ export const WORLDS = [
   { id: 'abysses', n: 'Les abysses', d: 'Cité engloutie, coraux et méduses', holes: ABYSSES },
   { id: 'givre', n: 'Le palais de givre', d: 'Neige, cristaux et aurores boréales', holes: GIVRE }];
 WORLDS.forEach((w, i) => w.holes.forEach((o, k) => o.par = PARS[i]?.[k] || 3));
-export const build = (w, h) => { const o = WORLDS[w].holes[h], c = o.make().done(); c.name = o.n; c.par = o.par; return c; };
+export const build = (w, h) => { const o = WORLDS[w].holes[h], c = o.make().dress(w).done(); c.name = o.n; c.par = o.par; return c; };

@@ -26,7 +26,7 @@ export class Course {
   poly(pts, o = {}) { // pts: [x,f,ouvert?] : « ouvert » = pas de bordure entre ce point et le suivant
     const F = { ...this.F }, ca = cos(F.a), sa = sin(F.a), P = pts.map(p => { const q = this.pt(p[0], p[1]); return [q[0], -q[1]]; }); let A = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }
     const zs = pts.map(p => p[1]), f0 = min(...zs), f1 = max(...zs), y = (o.y || 0) + F.y, y1 = o.y1 === undefined ? y : o.y1 + F.y;
-    const d = { kind: 'poly', P, sign: A > 0 ? 1 : -1, open: pts.map(p => !!p[2]), y, y1, f0, f1, wh: o.wh || WH, bridge: !!o.bridge, x0: min(...P.map(p => p[0])), x1: max(...P.map(p => p[0])), z0: min(...P.map(p => p[1])), z1: max(...P.map(p => p[1])) };
+    const d = { kind: 'poly', P, sign: A > 0 ? 1 : -1, mat: o.mat, open: pts.map(p => !!p[2]), y, y1, f0, f1, wh: o.wh || WH, bridge: !!o.bridge, x0: min(...P.map(p => p[0])), x1: max(...P.map(p => p[0])), z0: min(...P.map(p => p[1])), z1: max(...P.map(p => p[1])) };
     d.h = (x, z) => { if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) return null; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? y + (y1 - y) * sm(((x - F.x) * -sa + (-z - F.f) * ca - f0) / (f1 - f0)) + this.bump(x, z, F.y) : null; };
     this.decks.push(d); return this;
   }
@@ -39,7 +39,7 @@ export class Course {
     if (!op.length) for (let i = 0; i < n; i++)at(i / n * 2 * PI); op.forEach((q, i) => { const e = op[(i + 1) % op.length], a0 = q.a + q.h, a1 = e.a - e.h + (i === op.length - 1 ? 2 * PI : 0), m = Math.ceil((a1 - a0) / (2 * PI) * n); at(q.a - q.h, 1); for (let k = 0; k < m; k++)at(a0 + (a1 - a0) * k / m); }); return this.poly(p, o);
   }
   lane(pts, w, o = {}) { // allée courbe ; u = bords relevés (demi-lune)
-    const H0 = this.F.a, m = pts.length, sq = (p, q) => Math.round(Math.atan2(-(q[0] - p[0]), q[1] - p[1]) / (PI / 2)) * PI / 2, A0 = H0 + (o.a0 ?? sq(pts[0], pts[1])), A1 = H0 + (o.a1 ?? sq(pts[m - 2], pts[m - 1])), C = curve(pts.map(p => [...this.pt(p[0], p[1]), (p[2] || 0) + this.F.y]), .12, [-sin(A0), cos(A0)], [-sin(A1), cos(A1)]), n = C.length, L = C[n - 1].s, hw = w / 2, u = o.u || 0; for (const [i, a] of [[0, A0], [n - 1, A1]]) { C[i].tx = -sin(a); C[i].tz = -cos(a); } const d = { kind: 'lane', C, w, L, u, wall: o.wall !== false, wh: o.wh || WH, uu: s => u * sm(s / .6) * sm((L - s) / .6), cap: !!o.cap, bridge: !!o.bridge, y: C[0].y };
+    const H0 = this.F.a, m = pts.length, sq = (p, q) => Math.round(Math.atan2(-(q[0] - p[0]), q[1] - p[1]) / (PI / 2)) * PI / 2, A0 = H0 + (o.a0 ?? sq(pts[0], pts[1])), A1 = H0 + (o.a1 ?? sq(pts[m - 2], pts[m - 1])), C = curve(pts.map(p => [...this.pt(p[0], p[1]), (p[2] || 0) + this.F.y]), .12, [-sin(A0), cos(A0)], [-sin(A1), cos(A1)]), n = C.length, L = C[n - 1].s, hw = w / 2, u = o.u || 0; for (const [i, a] of [[0, A0], [n - 1, A1]]) { C[i].tx = -sin(a); C[i].tz = -cos(a); } const d = { kind: 'lane', mat: o.mat, C, w, L, u, wall: o.wall !== false, wh: o.wh || WH, uu: s => u * sm(s / .6) * sm((L - s) / .6), cap: !!o.cap, bridge: !!o.bridge, y: C[0].y };
     const bb = C.reduce((b, q) => [min(b[0], q.x - w), max(b[1], q.x + w), min(b[2], q.z - w), max(b[3], q.z + w)], [9e9, -9e9, 9e9, -9e9]);
     d.h = (x, z, y) => { if (x < bb[0] || x > bb[1] || z < bb[2] || z > bb[3]) return null; let B = 9, H = null; for (let i = 0; i < n - 1; i++) { const a = C[i], b = C[i + 1], ex = b.x - a.x, ez = b.z - a.z; let t = ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez); const lo = i ? 0 : -.2, hi = i < n - 2 ? 1 : 1.2; if (t < lo - .3 || t > hi + .3) continue; if ((!i && t < lo) || (i === n - 2 && t > hi)) continue; t = max(0, min(1, t)); const q = hypot(x - a.x - ex * t, z - a.z - ez * t), k = a.y + (b.y - a.y) * t; if (q < B && q <= hw + .001 && (y === undefined || abs(y - k) < .45)) { B = q; H = k + (u ? d.uu(a.s + (b.s - a.s) * t) * (q / hw) ** 2 : 0); } } return H === null ? null : H + this.bump(x, z, H); };
     this.decks.push(d); return this;
@@ -77,6 +77,7 @@ export class Course {
   ring(x, f, r, gaps = [[-90, 60]], sp = 0, n = 20) { // muret circulaire percé ; sp : vitesse de rotation
     const F = this.fr(), st = 2 * PI / n, hx = r * Math.tan(st / 2) + .02; for (let i = 0; i < n; i++) { const a = i * st, d = a * 180 / PI; if (gaps.some(([g, w]) => abs(((d - g) % 360 + 540) % 360 - 180) < w / 2)) continue; const o = { hx, hy: .13, hz: .05, y: .13, q: qy(a + PI / 2), look: 'block', e: .45 }; if (sp) o.move = (t, c) => { const b = a + t * sp;[c.x, c.z] = F.p(x + cos(b) * r, f + sin(b) * r); c.q = qmul(F.q, qy(b + PI / 2)); }; this.col('box', x + cos(a) * r, f + sin(a) * r, o); } return this; }
   prop(kind, x, f, o = {}) { this.props.push({ kind, x, z: -f, ...o }); return this; }
+  dress(w) { const D = DRESS[w]; this.wm = MAT[D.mur]; for (const o of this.cols) if (!o.bump) o.e = MAT[o.mat || ({ spin: D.spin, aiguille: D.spin, slide: D.mur, fang: D.fang, pend: 'acier', enclume: 'acier', blade: 'toile', boulet: D.sph, block: D.block })[o.look] || (o.look === 'none' ? (o.type === 'cyl' ? 'acier' : 'pierre') : o.type === 'cyl' ? D.cyl : D.block)]; return this; }
   done() { // calcule les bordures et la grille de recherche
     const tooNear = (d, x, z, y) => false;
     for (const d of this.decks) {
@@ -88,7 +89,7 @@ export class Course {
         const N = c.p.length, nr = (i) => { const a = c.p[i], b = c.p[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * c.side, (b[0] - a[0]) / l * c.side]; };
         c.n = c.p.map((_, i) => { const a = i || c.loop ? nr((i + N - 1) % N) : nr(0), b = i < N - 1 || c.loop ? nr(i) : nr(N - 2), k = max(.45, 1 + a[0] * b[0] + a[1] * b[1]); return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; });
         c.y = c.p.map((p, i) => { const ref = d.kind === 'lane' ? d.C.reduce((m, q) => { const e = hypot(q.x - p[0], q.z - p[1]) + (d.lastY !== undefined ? abs(q.y - d.lastY) * .5 : 0); return e < m[0] ? [e, q.y] : m; }, [9, 0])[1] : undefined; d.lastY = ref; for (const e of [.004, .03, .08]) { const h = d.h(p[0] + c.n[i][0] * e, p[1] + c.n[i][1] * e, ref); if (h !== null) return h; } return ref ?? d.y; }); delete d.lastY;
-        for (let i = 0; i < (c.loop ? N : N - 1); i++) { const j = (i + 1) % N, m = nr(i); this.walls.push({ ax: c.p[i][0], az: c.p[i][1], bx: c.p[j][0], bz: c.p[j][1], ya: c.y[i], yb: c.y[j], nx: m[0], nz: m[1], wh: d.wh, len: hypot(c.p[j][0] - c.p[i][0], c.p[j][1] - c.p[i][1]) || 1, e0: !c.loop && i === 0, e1: !c.loop && i === N - 2 }); }
+        for (let i = 0; i < (c.loop ? N : N - 1); i++) { const j = (i + 1) % N, m = nr(i); this.walls.push({ ax: c.p[i][0], az: c.p[i][1], bx: c.p[j][0], bz: c.p[j][1], ya: c.y[i], yb: c.y[j], nx: m[0], nz: m[1], wh: d.wh, m: MAT[d.mat] || this.wm || MAT.bois, len: hypot(c.p[j][0] - c.p[i][0], c.p[j][1] - c.p[i][1]) || 1, e0: !c.loop && i === 0, e1: !c.loop && i === N - 2 }); }
       }
     }
     this.grid = new Map(); for (const w of this.walls) { const m = .3; for (let x = floor(min(w.ax, w.bx) - m); x <= floor(max(w.ax, w.bx) + m); x++)for (let z = floor(min(w.az, w.bz) - m); z <= floor(max(w.az, w.bz) + m); z++) { const k = x * 1000 + z; (this.grid.get(k) || this.grid.set(k, []).get(k)).push(w); } }
@@ -117,12 +118,25 @@ export class Course {
   aim(b) { const T = this.trail(b.x, b.z, b.y - R, 7); let t = T[T.length - 1] || this.cup; for (const n of T) if (this.sight(b.x, b.z, n)) t = n; if (hypot(t.x - b.x, t.z - b.z) < .12) t = this.cup; if (t.d === 0) t = this.cup; return Math.atan2(-(t.x - b.x), -(t.z - b.z)); }
   pose(t) { if (this.pt === t) return; this.pt = t; for (const c of this.movers) { c.move(t - .01, c); const x = c.x, y = c.y, z = c.z, q = c.q; c.move(t, c); c.vx = (c.x - x) / .01; c.vy = (c.y - y) / .01; c.vz = (c.z - z) / .01; const d = qmul(c.q, inv(q)), k = 2 / .01 * (d[3] < 0 ? -1 : 1); c.wx = d[0] * k; c.wy = d[1] * k; c.wz = d[2] * k; } }
 }
+// Matériaux : e = part de la vitesse rendue au choc, f = freinage quand la balle glisse le long.
+// Une salle ou une allée peut avoir sa propre matière avec l'option mat (ex. { mat: 'nuage' }).
+export const MAT = {
+  acier: { e: .9, f: .04 }, marbre: { e: .92, f: .03 }, glace: { e: .88, f: .01 }, or: { e: .82, f: .04 }, pierre: { e: .8, f: .07 }, perle: { e: .84, f: .03 },
+  bois: { e: .8, f: .06 }, bouleau: { e: .82, f: .06 }, brule: { e: .76, f: .08 }, flotte: { e: .74, f: .08 }, ecorce: { e: .66, f: .12 }, corail: { e: .7, f: .1 }, os: { e: .74, f: .07 },
+  toile: { e: .4, f: .15 }, neige: { e: .38, f: .2 }, mousse: { e: .3, f: .25 }, nuage: { e: .2, f: .3 } };
+// de quoi sont faits, dans chaque monde, les bandes et les obstacles qu'on voit
+const DRESS = [
+  { mur: 'bois', cyl: 'ecorce', sph: 'ecorce', spin: 'bois', block: 'bois', fang: 'os' },
+  { mur: 'bouleau', cyl: 'marbre', sph: 'or', spin: 'or', block: 'bouleau', fang: 'os' },
+  { mur: 'brule', cyl: 'pierre', sph: 'pierre', spin: 'acier', block: 'brule', fang: 'os' },
+  { mur: 'flotte', cyl: 'pierre', sph: 'perle', spin: 'or', block: 'flotte', fang: 'corail' },
+  { mur: 'bois', cyl: 'glace', sph: 'neige', spin: 'glace', block: 'bois', fang: 'glace' }];
 export const newBall = (x, y, z) => ({ x, y: y + R, z, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, still: 0, tp: 0, rest: true, in: false, out: false, air: 0, t: 0, rail: null, cd: 0 });
 const hitN = (b, nx, ny, nz, pen, e, ux, uy, uz, ev, kind) => { // contact : repousse et rebondit
   b.x += nx * pen; b.y += ny * pen; b.z += nz * pen; const rx = b.vx - ux, ry = b.vy - uy, rz = b.vz - uz, vn = rx * nx + ry * ny + rz * nz; if (vn >= 0) return 0; const sp = hypot(rx, ry, rz);
   if (kind === 'sol' && -vn < sp * .3 && -vn < 1.3) { let tx = rx - vn * nx, ty = ry - vn * ny, tz = rz - vn * nz; const l = hypot(tx, ty, tz) || 1, k = -vn > .12 ? sp / l : 1; b.vx = ux + tx * k; b.vy = uy + ty * k; b.vz = uz + tz * k; return -vn; }
-  if (kind === 'sol') e = -vn < 1 ? 0 : .28; else if (kind === 'mur' || kind === 'obstacle') { // plus le choc est fort, plus la bande absorbe ; elle freine aussi le glissement
-    e = max(.24, e - .045 * -vn); const tx = rx - vn * nx, tz = rz - vn * nz, l = hypot(tx, tz), k = l > 1e-4 ? min(1, .16 * (1 + e) * -vn / l) : 0; b.vx -= tx * k; b.vz -= tz * k; }
+  if (kind === 'sol') e = -vn < 1 ? 0 : .28; else if (kind === 'mur' || kind === 'obstacle') { // chaque matière a son rebond ; un choc violent en perd un tout petit peu plus
+    const m = e.e ? e : { e, f: .08 }; e = m.e * (1 - .01 * -vn); const tx = rx - vn * nx, tz = rz - vn * nz, l = hypot(tx, tz), k = l > 1e-4 ? min(1, m.f * (1 + e) * -vn / l) : 0; b.vx -= tx * k; b.vz -= tz * k; }
   const j = -(1 + e) * vn; b.vx += nx * j; b.vy += ny * j; b.vz += nz * j; if (-vn > (kind === 'sol' ? .8 : .05)) ev?.(kind, -vn); return -vn;
 };
 // bordures : face intérieure, dessus et face extérieure, avec la position d'avant pour ne jamais passer au travers
@@ -133,10 +147,10 @@ function bands(c, b, x0, z0, ev) {
     if (b.y - R > top || b.y < base - .1) continue; const s = (b.x - px) * w.nx + (b.z - pz) * w.nz; if (s > R || s < -WT - R) continue; const al = hypot(b.x - px, b.z - pz); if (al > WT + R) continue;
     const s0 = (x0 - w.ax) * w.nx + (z0 - w.az) * w.nz, inn = u >= 0 && u <= 1;
     if (!inn && s < 0 && b.y < top && (u < 0 ? w.e0 : w.e1)) { // bout de la bande : une vraie face, pas un coin vide
-      const du = (u < 0 ? -u : u - 1) * w.len, dv = s - max(-WT, s), l = hypot(du, dv), g = (u < 0 ? -1 : 1) / w.len; if (l < R && l > 1e-5) hitN(b, (ex * g * du + w.nx * dv) / l, 0, (ez * g * du + w.nz * dv) / l, R - l, .5, 0, 0, 0, ev, 'mur'); continue; }
+      const du = (u < 0 ? -u : u - 1) * w.len, dv = s - max(-WT, s), l = hypot(du, dv), g = (u < 0 ? -1 : 1) / w.len; if (l < R && l > 1e-5) hitN(b, (ex * g * du + w.nx * dv) / l, 0, (ez * g * du + w.nz * dv) / l, R - l, w.m, 0, 0, 0, ev, 'mur'); continue; }
     if (b.y < top) {
-      if (s >= -.02 || (s0 >= 0 && inn)) { let nx = b.x - px, nz = b.z - pz, l = hypot(nx, nz); if (s <= 0 || l < 1e-5) { if (!inn) continue; nx = w.nx; nz = w.nz; l = s; } else { if (l >= R) continue; nx /= l; nz /= l; } hitN(b, nx, 0, nz, R - l, .62, 0, 0, 0, ev, 'mur'); }
-      else if (inn && s0 <= -WT) hitN(b, -w.nx, 0, -w.nz, s + WT + R, .62, 0, 0, 0, ev, 'mur');
+      if (s >= -.02 || (s0 >= 0 && inn)) { let nx = b.x - px, nz = b.z - pz, l = hypot(nx, nz); if (s <= 0 || l < 1e-5) { if (!inn) continue; nx = w.nx; nz = w.nz; l = s; } else { if (l >= R) continue; nx /= l; nz /= l; } hitN(b, nx, 0, nz, R - l, w.m, 0, 0, 0, ev, 'mur'); }
+      else if (inn && s0 <= -WT) hitN(b, -w.nx, 0, -w.nz, s + WT + R, w.m, 0, 0, 0, ev, 'mur');
     } else { const q = s - max(-WT, min(0, s)), h = b.y - top, l = hypot(q, h); if (l < R && l > 1e-5) hitN(b, w.nx * q / l, h / l, w.nz * q / l, R - l, .3, 0, 0, 0, ev, 'dessus'); }
   }
 }
