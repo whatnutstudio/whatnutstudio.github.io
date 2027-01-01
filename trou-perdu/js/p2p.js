@@ -62,4 +62,8 @@ async function join(code, say, limit = 70000) { // réessaie seule, et passe par
     p.on('error', e => { if (done) return; if (e.type === 'peer-unavailable') { if (++miss >= 3 && why === 'absent') fail('no_room'); } else if (e.type === 'browser-incompatible') fail('blocked'); }); next();
   });
 }
-export const room = (code, isNew, say = () => { }) => (isNew ? create : join)(code.toLowerCase(), say);
+async function open(code, say) { // code déjà ouvert par un ami : on le rejoint plutôt que de refuser
+  try { const ns = await create(code); ns.created = true; return ns; } catch (e) { if (e.code !== 'busy') throw e; }
+  try { return await join(code, say, 13000); } catch (e) { throw { code: e.code === 'full' ? 'full' : 'busy' }; }
+}
+export const room = (code, isNew, say = () => { }) => isNew ? open(code.toLowerCase(), say) : join(code.toLowerCase(), say);
