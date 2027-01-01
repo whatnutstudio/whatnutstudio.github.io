@@ -1,6 +1,6 @@
 // Parcours (données) et physique de la balle. Aucun rendu ici : le robot testeur s'en sert aussi.
 // Les trous sont écrits en (x, f) : x = droite, f = vers l'avant. À l'intérieur, z = -f.
-export const R = .045, G = 20, CUP = .13, WH = .14, WT = .12, VMAX = 6.8;
+export const R = .045, G = 20, CUP = .13, WH = .14, WT = .12, VMAX = 7.6;
 const { hypot, sin, cos, PI, max, min, abs, floor, sqrt } = Math;
 const sm = t => (t = t < 0 ? 0 : t > 1 ? 1 : t) * t * (3 - 2 * t);
 export const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -163,7 +163,7 @@ export function stepBall(c, b, dt, t, ev) {
   if (hit && !b.rest) bands(c, b, x0, z0, ev); // un obstacle qui pousse ne fait pas traverser la bande
   if (b.rest) return; let v = hypot(b.vx, b.vy, b.vz);
   if (v > 9) { const k = 9 / v; b.vx *= k; b.vy *= k; b.vz *= k; v = 9; }
-  if (gr) { b.air = 0; let mu = 1.45 + v * .12; for (const z of c.zones) if (abs(b.y - z.y) < .5) { const d = hypot(b.x - z.x, b.z - z.z); if (d >= z.r) continue; if (z.type === 'eau') { if (d < z.r - .03) { b.out = true; ev?.('dehors', 1); return; } } else mu = z.type === 'sable' ? 8 : .35; } if (b.t > 12) mu += (b.t - 12) * 1.5;
+  if (gr) { b.air = 0; let mu = 1.2 + v * .07; for (const z of c.zones) if (abs(b.y - z.y) < .5) { const d = hypot(b.x - z.x, b.z - z.z); if (d >= z.r) continue; if (z.type === 'eau') { if (d < z.r - .03) { b.out = true; ev?.('dehors', 1); return; } } else mu = z.type === 'sable' ? 8 : .35; } if (b.t > 12) mu += (b.t - 12) * 1.5;
     for (const q of c.boosts) { const X = b.x - q.x, Z = b.z - q.z, al = X * q.dx + Z * q.dz, la = X * q.dz - Z * q.dx; if (abs(b.y - q.y) < .4 && abs(al) < q.l && abs(la) < q.w) { const s = b.vx * q.dx + b.vz * q.dz; if (s < q.v) { const k = min(q.v - s, 45 * dt); b.vx += q.dx * k; b.vz += q.dz * k; mu = 0; if (!b.cd) { b.cd = .5; ev?.('turbo', 1); } } } }
     for (const q of c.flows) { const X = b.x - q.x, Z = b.z - q.z; if (abs(b.y - q.y) > .5) continue; if (q.swirl) { const d = hypot(X, Z); if (d < q.swirl && d > .05) { b.vx += (-X / d * .75 + Z / d * q.dir * .66) * q.a * dt; b.vz += (-Z / d * .75 - X / d * q.dir * .66) * q.a * dt; } } else if (abs(X * q.dx + Z * q.dz) < q.l && abs(X * q.dz - Z * q.dx) < q.w) { b.vx += q.dx * q.a * dt; b.vz += q.dz * q.a * dt; } }
     for (const q of c.pads) if (!b.cd && hypot(b.x - q.x, b.z - q.z) < q.r && abs(b.y - q.y) < .4) { b.vy = q.up; b.cd = .3; if (ev) { q.kick = t; ev('champignon', 1); } }
@@ -188,5 +188,5 @@ export function simShot(c, b0, yaw, v, t0, maxT = 14) { const b = { ...b0 }; sho
 export function score(c, b) { return b.in ? 1000 - b.t : b.out ? -60 - c.left(b.x, b.z, b.y - R) : -c.left(b.x, b.z, b.y - R); }
 export function tryAim(c, b, rnd) { // une direction plausible : vers un point du chemin, de préférence bien en vue
   const T = c.trail(b.x, b.z, b.y - R, 9); let q = c.cup; if (T.length > 3) { for (let k = 0; k < 4; k++) { q = T[min(T.length - 1, 3 + rnd() * T.length | 0)]; if (c.sight(b.x, b.z, q)) break; } if (q.d === 0) q = c.cup; }
-  const d = hypot(q.x - b.x, q.z - b.z); let yaw = Math.atan2(-(q.x - b.x), -(q.z - b.z)) + (rnd() - .5) * (rnd() < .6 ? .2 : .9); if (rnd() < .1) yaw = rnd() * 6.283; return [yaw, min(VMAX, max(.8, sqrt(2 * 1.9 * (d + .25)) * (.8 + rnd() * .75) + (rnd() < .35 ? rnd() * 4 : 0)))];
+  const d = hypot(q.x - b.x, q.z - b.z); let yaw = Math.atan2(-(q.x - b.x), -(q.z - b.z)) + (rnd() - .5) * (rnd() < .6 ? .2 : .9); if (rnd() < .1) yaw = rnd() * 6.283; return [yaw, min(VMAX, max(.8, sqrt(2 * 1.5 * (d + .25)) * (.8 + rnd() * .75) + (rnd() < .35 ? rnd() * 4 : 0)))];
 }
