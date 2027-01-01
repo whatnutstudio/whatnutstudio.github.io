@@ -24,7 +24,8 @@ export class Course {
   fr() { const F = { ...this.F }, c = cos(F.a), s = sin(F.a); return { y: F.y, a: F.a, q: qy(F.a), p: (x, f) => [F.x + x * c - f * s, -(F.f + x * s + f * c)] }; }
   // ---- construction ----
   poly(pts, o = {}) { // pts: [x,f,ouvert?] : « ouvert » = pas de bordure entre ce point et le suivant
-    const F = { ...this.F }, ca = cos(F.a), sa = sin(F.a), P = pts.map(p => { const q = this.pt(p[0], p[1]); return [q[0], -q[1]]; }); let A = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }
+    const F = { ...this.F }, ca = cos(F.a), sa = sin(F.a), P = pts.map(p => { const q = this.pt(p[0], p[1]); return [q[0], -q[1]]; }); let A = 0; pts.forEach((p, i) => { if (!p[2]) return; const j = (i + 1) % P.length, a = P[i], b = P[j], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l * .004, nz = -(b[0] - a[0]) / l * .004, s = P.reduce((m, q) => m + (q[0] - a[0]) * nx + (q[1] - a[1]) * nz, 0) > 0 ? -1 : 1; P[i] = [a[0] + nx * s, a[1] + nz * s]; P[j] = [b[0] + nx * s, b[1] + nz * s]; }); // les ouvertures se chevauchent d'un cheveu : aucun joint
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }
     const zs = pts.map(p => p[1]), f0 = min(...zs), f1 = max(...zs), y = (o.y || 0) + F.y, y1 = o.y1 === undefined ? y : o.y1 + F.y;
     const d = { kind: 'poly', P, sign: A > 0 ? 1 : -1, mat: o.mat, open: pts.map(p => !!p[2]), y, y1, f0, f1, wh: o.wh || WH, bridge: !!o.bridge, x0: min(...P.map(p => p[0])), x1: max(...P.map(p => p[0])), z0: min(...P.map(p => p[1])), z1: max(...P.map(p => p[1])) };
     d.h = (x, z) => { if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) return null; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? y + (y1 - y) * sm(((x - F.x) * -sa + (-z - F.f) * ca - f0) / (f1 - f0)) + this.bump(x, z, F.y) : null; };
@@ -85,6 +86,7 @@ export class Course {
   dress(w) { const D = DRESS[w]; this.wm = MAT[D.mur]; for (const o of this.cols) if (!o.bump) o.e = MAT[o.mat || ({ spin: D.spin, aiguille: D.spin, slide: D.mur, fang: D.fang, pend: 'acier', enclume: 'acier', blade: 'toile', boulet: D.sph, block: D.block })[o.look] || (o.look === 'none' ? (o.type === 'cyl' ? 'acier' : 'pierre') : o.type === 'cyl' ? D.cyl : D.block)]; return this; }
   done() { // calcule les bordures et la grille de recherche
     const tooNear = (d, x, z, y) => false;
+    const raw = [];
     for (const d of this.decks) {
       d.chains = [];
       if (d.kind === 'poly') { const n = d.P.length, st = d.open.indexOf(true), rev = d.sign; let ch = null; for (let k = 0; k < n; k++) { const i = ((st < 0 ? 0 : st + 1) + k) % n, j = (i + 1) % n; if (d.open[i]) { ch = null; continue; } if (!ch) { ch = { p: [d.P[i]], side: rev, loop: st < 0 }; d.chains.push(ch); } ch.p.push(d.P[j]); } }
@@ -94,8 +96,20 @@ export class Course {
         const N = c.p.length, nr = (i) => { const a = c.p[i], b = c.p[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * c.side, (b[0] - a[0]) / l * c.side]; };
         c.n = c.p.map((_, i) => { const a = i || c.loop ? nr((i + N - 1) % N) : nr(0), b = i < N - 1 || c.loop ? nr(i) : nr(N - 2), k = max(.45, 1 + a[0] * b[0] + a[1] * b[1]); return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; });
         c.y = c.p.map((p, i) => { const ref = d.kind === 'lane' ? d.C.reduce((m, q) => { const e = hypot(q.x - p[0], q.z - p[1]) + (d.lastY !== undefined ? abs(q.y - d.lastY) * .5 : 0); return e < m[0] ? [e, q.y] : m; }, [9, 0])[1] : undefined; d.lastY = ref; for (const e of [.004, .03, .08]) { const h = d.h(p[0] + c.n[i][0] * e, p[1] + c.n[i][1] * e, ref); if (h !== null) return h; } return ref ?? d.y; }); delete d.lastY;
-        for (let i = 0; i < (c.loop ? N : N - 1); i++) { const j = (i + 1) % N, m = nr(i); this.walls.push({ ax: c.p[i][0], az: c.p[i][1], bx: c.p[j][0], bz: c.p[j][1], ya: c.y[i], yb: c.y[j], nx: m[0], nz: m[1], wh: d.wh, m: MAT[d.mat] || this.wm || MAT.bois, len: hypot(c.p[j][0] - c.p[i][0], c.p[j][1] - c.p[i][1]) || 1, e0: !c.loop && i === 0, e1: !c.loop && i === N - 2 }); }
+        if (c.side < 0) { c.p.reverse(); c.n.reverse(); c.y.reverse(); c.side = 1; }
+        raw.push({ p: c.p, y: c.y, side: 1, loop: c.loop, d });
       }
+      d.chains = [];
+    }
+    // une seule bande continue : on soude les bouts qui se touchent d'un morceau à l'autre
+    const near = (a, i, b, k) => hypot(a.p[i][0] - b.p[k][0], a.p[i][1] - b.p[k][1]) < .03 && abs(a.y[i] - b.y[k]) < .05 && a.d.wh === b.d.wh && a.d.mat === b.d.mat;
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    for (let again = true; again;) { again = false; for (const a of raw) { if (a.loop) continue; const e = a.p.length - 1; if (e > 6 && near(a, e, a, 0)) { a.p[0] = mid(a.p[0], a.p[e]); a.p.pop(); a.y.pop(); a.loop = true; again = true; break; } const b = raw.find(b => b !== a && !b.loop && near(a, e, b, 0)); if (b) { a.p[e] = mid(a.p[e], b.p[0]); a.p.push(...b.p.slice(1)); a.y.push(...b.y.slice(1)); raw.splice(raw.indexOf(b), 1); again = true; break; } } }
+    for (const c of raw) for (let i = c.p.length - 2; i > 0; i--) if (hypot(c.p[i][0] - c.p[i - 1][0], c.p[i][1] - c.p[i - 1][1]) < .035 && c.p.length > 6) { c.p.splice(i, 1); c.y.splice(i, 1); }
+    for (const c of raw) for (let k = 0; k < 2; k++) for (let i = c.p.length - (c.loop ? 1 : 2); i > (c.loop ? -1 : 0); i--) { const n = c.p.length, a = c.p[(i + n - 1) % n], b = c.p[i], e = c.p[(i + 1) % n]; if (b && e && (b[0] - a[0]) * (e[0] - b[0]) + (b[1] - a[1]) * (e[1] - b[1]) < 0 && min(hypot(b[0] - a[0], b[1] - a[1]), hypot(e[0] - b[0], e[1] - b[1])) < .06) { c.p.splice(i, 1); c.y.splice(i, 1); } } // petits retours en arrière aux soudures
+    for (const c of raw) { const d = c.d, N = c.p.length, nr = i => { const a = c.p[i], b = c.p[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+      c.n = c.p.map((_, i) => { const a = i || c.loop ? nr((i + N - 1) % N) : nr(0), b = i < N - 1 || c.loop ? nr(i) : nr(N - 2), k = max(.45, 1 + a[0] * b[0] + a[1] * b[1]); return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); d.chains.push(c);
+        for (let i = 0; i < (c.loop ? N : N - 1); i++) { const j = (i + 1) % N, m = nr(i); this.walls.push({ ax: c.p[i][0], az: c.p[i][1], bx: c.p[j][0], bz: c.p[j][1], ya: c.y[i], yb: c.y[j], nx: m[0], nz: m[1], wh: d.wh, m: MAT[d.mat] || this.wm || MAT.bois, len: hypot(c.p[j][0] - c.p[i][0], c.p[j][1] - c.p[i][1]) || 1, e0: !c.loop && i === 0, e1: !c.loop && i === N - 2 }); }
     }
     this.grid = new Map(); for (const w of this.walls) { const m = .3; for (let x = floor(min(w.ax, w.bx) - m); x <= floor(max(w.ax, w.bx) + m); x++)for (let z = floor(min(w.az, w.bz) - m); z <= floor(max(w.az, w.bz) + m); z++) { const k = x * 1000 + z; (this.grid.get(k) || this.grid.set(k, []).get(k)).push(w); } }
     this.cup.y = this.ground(this.cup.x, this.cup.z, this.cup.h) ?? 0; this.tee.y = this.ground(this.tee.x, this.tee.z, this.tee.y) ?? 0;
