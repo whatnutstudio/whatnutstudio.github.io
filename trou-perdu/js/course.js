@@ -56,7 +56,7 @@ export class Course {
   }
   // avale la balle en (x, f) et la recrache par une des sorties ; outs : listes de points [x, f, hauteur] ; per : secondes avant de changer de sortie
   drain(x, f, r, outs, o = {}) {
-    const [X, F] = this.pt(x, f), L = outs.map(p => { this.tube([x, f, .03], ...p); const q = this.rails[this.rails.length - 1]; q.gate = 1; q.vo = o.v || 1.6; return q; });
+    const [X, F] = this.pt(x, f), L = outs.map(p => { this.tube([x, f, .03], ...p); const q = this.rails[this.rails.length - 1]; q.gate = 1; q.vo = o.v || 1.6; if (o.vg) q.vg = o.vg; if (o.feu) q.feu = o.feu; if (o.look === 'canon' || o.look === 'rayon') q.air = o.look; return q; });
     this.drains.push({ x: X, z: -F, y: this.F.y, r, outs: L, per: o.per || 3, look: o.look || 'puits' }); return this;
   }
   grandMoulin(x, f, outs, o = {}) { // on entre entre les pales ; le moulin monte la balle et choisit sa sortie
@@ -154,14 +154,16 @@ export class Course {
 export const MAT = {
   acier: { e: .9, f: .04 }, marbre: { e: .92, f: .03 }, glace: { e: .88, f: .01 }, or: { e: .82, f: .04 }, pierre: { e: .8, f: .07 }, perle: { e: .84, f: .03 },
   bois: { e: .8, f: .06 }, bouleau: { e: .82, f: .06 }, brule: { e: .76, f: .08 }, flotte: { e: .74, f: .08 }, ecorce: { e: .66, f: .12 }, corail: { e: .7, f: .1 }, os: { e: .74, f: .07 },
-  toile: { e: .4, f: .15 }, neige: { e: .38, f: .2 }, mousse: { e: .3, f: .25 }, nuage: { e: .2, f: .3 } };
+  toile: { e: .4, f: .15 }, alliage: { e: .84, f: .04 }, champ: { e: .88, f: .02 }, neige: { e: .38, f: .2 }, mousse: { e: .3, f: .25 }, nuage: { e: .2, f: .3 } };
 // de quoi sont faits, dans chaque monde, les bandes et les obstacles qu'on voit
 const DRESS = [
   { mur: 'bois', cyl: 'ecorce', sph: 'ecorce', spin: 'bois', block: 'bois', fang: 'os' },
   { mur: 'bouleau', cyl: 'marbre', sph: 'or', spin: 'or', block: 'bouleau', fang: 'os' },
   { mur: 'brule', cyl: 'pierre', sph: 'pierre', spin: 'acier', block: 'brule', fang: 'os' },
   { mur: 'flotte', cyl: 'pierre', sph: 'perle', spin: 'or', block: 'flotte', fang: 'corail' },
-  { mur: 'bois', cyl: 'glace', sph: 'neige', spin: 'glace', block: 'bois', fang: 'glace' }];
+  { mur: 'bois', cyl: 'glace', sph: 'neige', spin: 'glace', block: 'bois', fang: 'glace' },
+  { mur: 'bois', cyl: 'bouleau', sph: 'acier', spin: 'bois', block: 'bois', fang: 'acier' },
+  { mur: 'alliage', cyl: 'champ', sph: 'champ', spin: 'champ', block: 'alliage', fang: 'champ' }];
 export const newBall = (x, y, z) => ({ x, y: y + R, z, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, still: 0, tp: 0, rest: true, in: false, out: false, air: 0, t: 0, rail: null, cd: 0 });
 const hitN = (b, nx, ny, nz, pen, e, ux, uy, uz, ev, kind) => { // contact : repousse et rebondit
   b.x += nx * pen; b.y += ny * pen; b.z += nz * pen; const rx = b.vx - ux, ry = b.vy - uy, rz = b.vz - uz, vn = rx * nx + ry * ny + rz * nz; if (vn >= 0) return 0; const sp = hypot(rx, ry, rz);
@@ -235,13 +237,13 @@ export function stepBall(c, b, dt, t, ev) {
   } else { b.air += dt; // perchée sur une bande, un obstacle ou le bord de la coupe : on la remet doucement sur le tapis
     if (v < .16) { b.perch = (b.perch || 0) + dt; if (b.perch > .5) { b.perch = 0; const n = c.near(b.x, b.z, b.y - R); if (cd < CUP + R) { b.vx -= dx * 3; b.vz -= dz * 3; } else if (n) { const l = hypot(n.x - b.x, n.z - b.z) || 1; b.vx += (n.x - b.x) / l * .7; b.vz += (n.z - b.z) / l * .7; b.vy += .5; } } } else b.perch = 0; }
   if (b.tp) b.tp = max(0, b.tp - dt); else for (const q of c.portals) if (abs(b.y - q.y) < .4 && hypot(b.x - q.x, b.z - q.z) < .17) { const o = q.to, v = max(1.2, hypot(b.vx, b.vz)); ev?.('portail', 1); b.x = o.x + o.dx * .2; b.z = o.z + o.dz * .2; b.y = (c.ground(b.x, b.z, o.y) ?? o.y) + R; b.vx = o.dx * v; b.vz = o.dz * v; b.vy = 0; b.tp = .5; ev?.('portail', 1); return; }
-  for (const q of c.drains) if (abs(b.y - R - q.y) < .2 && !b.air && hypot(b.x - q.x, b.z - q.z) < q.r && (q.look === 'moulin' || v < 3.4)) { const r = q.outs[floor(t / q.per) % q.outs.length]; b.rail = { r, s: 0, v: 1.2, ox: b.x - q.x, oy: 0, oz: b.z - q.z }; b.still = 0; ev?.('tube', 1); return; }
+  for (const q of c.drains) if (abs(b.y - R - q.y) < .2 && !b.air && hypot(b.x - q.x, b.z - q.z) < q.r && (q.look === 'moulin' || q.look === 'canon' || q.look === 'rayon' || v < 3.4)) { const r = q.outs[floor(t / q.per) % q.outs.length]; b.rail = { r, s: 0, v: 1.2, ox: b.x - q.x, oy: 0, oz: b.z - q.z }; b.still = 0; ev?.('tube', 1); return; }
   for (const r of c.rails) if (!r.gate) for (const e of [0, 1]) { const m = r.p[e ? r.p.length - 1 : 0], q = X => (r.kind === 'loop' ? .36 : .15); if (abs(b.y - m[1]) > .16 || hypot(b.x - m[0], b.z - m[2]) > q()) continue; const T = railAt(r, e ? r.L : 0).t, s = (b.vx * T[0] + b.vy * T[1] + b.vz * T[2]) * (e ? -1 : 1); if (s > .15 && (!r.one || !e)) { const N = [-T[2], T[0]], ox = b.x - m[0], oz = b.z - m[2]; b.rail = { r, s: e ? r.L : 0, v: (e ? -1 : 1) * hypot(b.vx, b.vz), ox: ox, oy: b.y - m[1], oz }; b.still = 0; ev?.(r.kind, 1); return; } }
   for (const q of c.pools) if (b.y < q.y + R * .4 && b.y > q.y - .5) { const X = b.x - q.x, Z = b.z - q.z, C = cos(q.a), S = sin(q.a); if (abs(X * C - Z * S) < q.w / 2 && abs(X * S + Z * C) < q.l / 2) { b.out = true; ev?.('dehors', 1); return; } }
   if (b.y < c.low - 7 || (cd > CUP + .02 && c.oob?.(b))) { b.out = true; ev?.('dehors', 1); }
 }
 function stepRail(c, b, dt, ev) {
-  const q = b.rail, r = q.r, a = railAt(r, q.s); if (r.gate) q.v = q.s > r.L - .5 ? r.vo : 2.3; else q.v += (-G * a.t[1] * .714 - Math.sign(q.v) * (r.kind === 'tube' ? .3 : .5)) * dt; if (r.kind === 'tube' && !r.gate && abs(q.v) < .7 && abs(a.t[1]) < .06) q.v = (q.v < 0 ? -1 : 1) * .7; if (r.kind === 'loop' && abs(q.v) < .5 && abs(a.t[1]) < .12) q.v = q.s < r.L / 2 ? -.8 : .8; if (r.kind === 'loop' && q.v > 3 && q.s > r.L * .7) q.v -= (q.v - 3) * 7 * dt; if (r.kind === 'tube' && !r.gate && q.v > 3.6) q.v -= (q.v - 3.6) * 3 * dt; q.s += q.v * dt; const k = Math.exp(-dt * 9); q.ox *= k; q.oy *= k; q.oz *= k;
+  const q = b.rail, r = q.r, a = railAt(r, q.s); if (r.gate) { q.v = q.s > r.L - .5 ? r.vo : r.feu ? (q.s > r.feu ? r.vg : 1.3) : r.vg || 2.3; if (r.feu && q.s > r.feu && !q.bam) { q.bam = 1; ev?.('canon', 1, b); } } else q.v += (-G * a.t[1] * .714 - Math.sign(q.v) * (r.kind === 'tube' ? .3 : .5)) * dt; if (r.kind === 'tube' && !r.gate && abs(q.v) < .7 && abs(a.t[1]) < .06) q.v = (q.v < 0 ? -1 : 1) * .7; if (r.kind === 'loop' && abs(q.v) < .5 && abs(a.t[1]) < .12) q.v = q.s < r.L / 2 ? -.8 : .8; if (r.kind === 'loop' && q.v > 3 && q.s > r.L * .7) q.v -= (q.v - 3) * 7 * dt; if (r.kind === 'tube' && !r.gate && q.v > 3.6) q.v -= (q.v - 3.6) * 3 * dt; q.s += q.v * dt; const k = Math.exp(-dt * 9); q.ox *= k; q.oy *= k; q.oz *= k;
   const p = railAt(r, q.s); b.x = p.p[0] + q.ox; b.y = p.p[1] + q.oy; b.z = p.p[2] + q.oz; b.vx = p.t[0] * q.v; b.vy = p.t[1] * q.v; b.vz = p.t[2] * q.v; const n = hypot(p.t[0], p.t[2]) || 1; b.wx = p.t[2] / n * q.v / R; b.wy = 0; b.wz = -p.t[0] / n * q.v / R;
   if (q.s >= r.L || q.s <= 0) { b.rail = null; const e = r.kind === 'loop' ? .33 : .17, s = Math.sign(q.v); b.x += p.t[0] * s * e; b.z += p.t[2] * s * e; if (r.kind === 'tube') { ev?.('sortie', 1); } }
 }

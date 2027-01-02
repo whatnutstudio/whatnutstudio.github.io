@@ -6,21 +6,21 @@ export const GRIP = [-.42, 1.5, .06];
 let LO = 0; // version allégée pour les bâtons des adversaires
 const lerp = (a, b, t) => a + (b - a) * t, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, st = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, hex = c => { const q = new T.Color(c); return [q.r, q.g, q.b]; }, mixc = (a, b, t) => [0, 1, 2].map(i => lerp(a[i], b[i], t));
 // ---- champs de distance
-const fus = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; }, creuse = (a, b, k) => -fus(-a, b, k);
+export const fus = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; }, creuse = (a, b, k) => -fus(-a, b, k);
 const bx = (x, y, z, a, b, c, r) => { const X = abs(x) - a + r, Y = abs(y) - b + r, Z = abs(z) - c + r; return hypot(max(X, 0), max(Y, 0), max(Z, 0)) + min(max(X, Y, Z), 0) - r; };
 const b2 = (x, y, a, b, r) => { const X = abs(x) - a + r, Y = abs(y) - b + r; return hypot(max(X, 0), max(Y, 0)) + min(max(X, Y), 0) - r; };
-const ex = (d, z, h, r) => { const a = d + r, b = abs(z) - h + r; return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0)) - r; }; // contour extrudé, arêtes adoucies
-const cap = (x, y, z, a, b, r0, r1 = r0) => { const X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], t = cl(((x - a[0]) * X + (y - a[1]) * Y + (z - a[2]) * Z) / (X * X + Y * Y + Z * Z)); return hypot(x - a[0] - X * t, y - a[1] - Y * t, z - a[2] - Z * t) - lerp(r0, r1, t); };
-const chaine = (x, y, z, P, k) => { let d = 9; for (let i = 0; i < P.length - 1; i++) { const q = cap(x, y, z, P[i], P[i + 1], P[i][3], P[i + 1][3]); d = i ? fus(d, q, k) : q; } return d; };
+export const ex = (d, z, h, r) => { const a = d + r, b = abs(z) - h + r; return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0)) - r; }; // contour extrudé, arêtes adoucies
+export const cap = (x, y, z, a, b, r0, r1 = r0) => { const X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], t = cl(((x - a[0]) * X + (y - a[1]) * Y + (z - a[2]) * Z) / (X * X + Y * Y + Z * Z)); return hypot(x - a[0] - X * t, y - a[1] - Y * t, z - a[2] - Z * t) - lerp(r0, r1, t); };
+export const chaine = (x, y, z, P, k) => { let d = 9; for (let i = 0; i < P.length - 1; i++) { const q = cap(x, y, z, P[i], P[i + 1], P[i][3], P[i + 1][3]); d = i ? fus(d, q, k) : q; } return d; };
 const courbe = (P, n = 7) => { const o = [], N = P.length; P.forEach((b, i) => { const a = P[(i + N - 1) % N], c = P[(i + 1) % N], d = P[(i + 2) % N]; for (let k = 0; k < n; k++) { const t = k / n, u = t * t, v = u * t; o.push([0, 1].map(j => { const m0 = b[2] ? 0 : (c[j] - a[j]) / 2, m1 = c[2] ? 0 : (d[j] - b[j]) / 2; return b[2] && c[2] ? lerp(b[j], c[j], t) : (2 * v - 3 * u + 1) * b[j] + (v - 2 * u + t) * m0 + (3 * u - 2 * v) * c[j] + (v - u) * m1; })); } }); return o; };
 // distance à un contour dessiné à la main, mise en grille pour aller vite ; [x, y, 1] = coin franc
-function trace(P, raw) {
+export function trace(P, raw) {
   const V = raw ? P : courbe(P), x0 = min(...V.map(p => p[0])) - .03, x1 = max(...V.map(p => p[0])) + .03, y0 = min(...V.map(p => p[1])) - .03, y1 = max(...V.map(p => p[1])) + .03, h = .0025, W = Math.ceil((x1 - x0) / h) + 2, H = Math.ceil((y1 - y0) / h) + 2, A = new Float32Array(W * H);
   const D = (x, y) => { let d = 1e9, s = 1; for (let i = 0, j = V.length - 1; i < V.length; j = i++) { const a = V[i], b = V[j], ex = b[0] - a[0], ey = b[1] - a[1], wx = x - a[0], wy = y - a[1], t = cl((wx * ex + wy * ey) / (ex * ex + ey * ey || 1)), q = (wx - ex * t) ** 2 + (wy - ey * t) ** 2; if (q < d) d = q; if (a[1] > y !== b[1] > y && x < ex * (y - a[1]) / ey + a[0]) s = -s; } return s * sqrt(d); };
   for (let j = 0; j < H; j++)for (let i = 0; i < W; i++)A[j * W + i] = D(x0 + i * h, y0 + j * h);
   return (x, y) => { const X = cl(x, x0, x1 - h), Y = cl(y, y0, y1 - h), u = (X - x0) / h, v = (Y - y0) / h, i = floor(u), j = floor(v), a = u - i, b = v - j, k = j * W + i; return lerp(lerp(A[k], A[k + 1], a), lerp(A[k + W], A[k + W + 1], a), b) + hypot(x - X, y - Y); };
 }
-function maille(f, [x0, y0, z0, x1, y1, z1], h = .0042, col) { // surface lisse, normales exactes
+export function maille(f, [x0, y0, z0, x1, y1, z1], h = .0042, col) { // surface lisse, normales exactes
   const H = (Array.isArray(h) ? h : [h, h, h]).map(v => LO ? v * 1.7 : v * 1.12), B = 4, n = [x1 - x0, y1 - y0, z1 - z0].map((v, i) => Math.ceil(v / H[i] / B) * B), W = n[0] + 1, Q = W * (n[1] + 1), A = new Float32Array(Q * (n[2] + 1)).fill(1), at = (i, j, k) => k * Q + j * W + i, R = hypot(...H) * B / 2 * 1.12, L = [];
   for (let k = 0; k < n[2]; k += B)for (let j = 0; j < n[1]; j += B)for (let i = 0; i < n[0]; i += B) { const d = f(x0 + (i + B / 2) * H[0], y0 + (j + B / 2) * H[1], z0 + (k + B / 2) * H[2]); if (abs(d) < R) L.push([i, j, k]); else if (d < 0) for (let c = 0; c <= B; c++)for (let b = 0; b <= B; b++)for (let a = 0; a <= B; a++)A[at(i + a, j + b, k + c)] = -1; }
   const vu = new Uint8Array(A.length); for (const [i, j, k] of L) for (let c = 0; c <= B; c++)for (let b = 0; b <= B; b++)for (let a = 0; a <= B; a++) { const q = at(i + a, j + b, k + c); if (!vu[q]) { vu[q] = 1; A[q] = f(x0 + (i + a) * H[0], y0 + (j + b) * H[1], z0 + (k + c) * H[2]); } }
@@ -36,7 +36,7 @@ function maille(f, [x0, y0, z0, x1, y1, z1], h = .0042, col) { // surface lisse,
   const g = new T.BufferGeometry; g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); if (col) g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
 }
 // peau continue le long d'un chemin : F(t) → [demi-largeur, demi-épaisseur, carrure (2 = rond), couleur] ; pr(t, angle) → rayon ajouté
-function peau(path, n, F, o = {}) {
+export function peau(path, n, F, o = {}) {
   if (LO) n = Math.ceil(n * (o.pr ? .7 : .5)); const M = LO ? Math.ceil((o.m || 26) * .6) : o.m || 26, P = [], U = [], C = [], I = [], ref = new T.Vector3(...(o.ref || [0, 0, 1])), rg = []; let s = 0, last;
   const V = t => { const p = path(t); return Array.isArray(p) ? new T.Vector3(...p) : p; }, [t0, t1] = o.t || [0, 1];
   for (let i = 0; i <= n; i++) { const u = t0 + (t1 - t0) * i / n, c = V(u), e = 1e-3, a = V(max(0, u - e)), b = V(min(1, u + e)), tg = b.sub(a).normalize(), y = ref.clone().addScaledVector(tg, -ref.dot(tg)).normalize(), x = y.clone().cross(tg); if (last) s += c.distanceTo(last); last = c; rg.push({ u, c, tg, x, y, s, f: F(u, s), k: 1 }); }

@@ -1,16 +1,20 @@
 // Trous sculptés : un seul grand terrain par étage, avec relief, îlots, chutes, puits et moulins.
 // Chaque trou a son idée à lui. x = droite, f = vers l'avant, y = hauteur.
 import { H } from './holes2.js';
-const { sin, cos, PI, hypot, abs, max, min } = Math, S = (a, b, v) => { const u = max(0, min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
-const dome = (x, f, cx, cf, r0, r1, a) => a * (1 - S(r0, r1, hypot(x - cx, f - cf))); // butte (a > 0) ou cuvette (a < 0)
+const { sin, cos, PI, hypot, abs, max, min } = Math; export const S = (a, b, v) => { const u = max(0, min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+export const dome = (x, f, cx, cf, r0, r1, a) => a * (1 - S(r0, r1, hypot(x - cx, f - cf))); // butte (a > 0) ou cuvette (a < 0)
 // contour lisse passant par les points ; [x, f, 1] = bord ouvert et droit jusqu'au point suivant
-function tour(P) {
+export function ang(P, c = .17) { // contour à pans coupés ; [x, f, 1] = bord ouvert jusqu'au point suivant
+  const n = P.length, V = [], o = []; P.forEach((b, i) => { const a = P[(i + n - 1) % n], d = P[(i + 1) % n], vers = q => { const l = hypot(q[0] - b[0], q[1] - b[1]) || 1, k = min(c, l * .4); return [b[0] + (q[0] - b[0]) / l * k, b[1] + (q[1] - b[1]) / l * k]; }; if (b[2] || a[2]) V.push(b); else V.push(vers(a), vers(d)); });
+  V.forEach((a, i) => { const b = V[(i + 1) % V.length]; o.push(a[2] ? [a[0], a[1], 1] : [a[0], a[1]]); if (a[2]) return; const m = Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / .16); for (let k = 1; k < m; k++) o.push([a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m]); }); return o;
+}
+export function tour(P) {
   const n = P.length, o = []; for (let i = 0; i < n; i++) { const b = P[i], c = P[(i + 1) % n]; if (b[2]) { o.push([b[0], b[1], 1]); continue; } const a = P[(i + n - 1) % n][2] ? b : P[(i + n - 1) % n], d = c[2] ? c : P[(i + 2) % n], m = max(2, Math.ceil(hypot(c[0] - b[0], c[1] - b[1]) / .16)); for (let k = 0; k < m; k++) { const t = k / m, q = (A, B, C, D) => .5 * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - D) * t * t + (3 * B - A - 3 * C + D) * t * t * t); o.push([q(a[0], b[0], c[0], d[0]), q(a[1], b[1], c[1], d[1])]); } } return o;
 }
 const rond = (cx, cf, rx, rf = rx, n = 10) => Array.from({ length: n }, (_, i) => [cx + cos(i / n * 2 * PI) * rx, cf + sin(i / n * 2 * PI) * rf]);
 const boite = (x0, f0, x1, f1, r = .25) => [[x0 + r, f0], [x1 - r, f0], [x1, f0 + r], [x1, f1 - r], [x1 - r, f1], [x0 + r, f1], [x0, f1 - r], [x0, f0 + r]];
 // formes de salles : bord droit puis bord gauche, de l'entrée (0, 0) vers l'avant
-const R = {
+export const R = {
   rond: [[[1.7, .8], [2.5, 2.3], [2.3, 3.9], [1.1, 5]], [[-1.7, .8], [-2.5, 2.3], [-2.3, 3.9], [-1.1, 5]]],
   petit: [[[1.2, .7], [1.7, 1.8], [1.5, 3], [.7, 3.7]], [[-1.2, .7], [-1.7, 1.8], [-1.5, 3], [-.7, 3.7]]],
   haricot: [[[1.1, .9], [1.4, 2.3], [2.6, 3.2], [3.9, 3.6], [4.4, 5], [3.5, 6.2], [1.5, 6.1]], [[-1.1, .9], [-1.5, 2.6], [-1, 4.5], [.2, 5.6]]],
@@ -18,14 +22,14 @@ const R = {
   couloir: [[[1, .8], [1.9, 2.2], [1, 3.9], [1.7, 5.6], [1.2, 7]], [[-1, .8], [-.3, 2.4], [-1.4, 4], [-.6, 5.7], [-1.1, 7]]],
   coeur: [[[1.4, .9], [2.8, 2.4], [3, 4.2], [1.9, 5.2], [.7, 4.9]], [[-1.4, .9], [-2.8, 2.4], [-3, 4.2], [-1.9, 5.2], [-.7, 4.9]]]
 };
-class T extends H {
+export class T extends H {
   constructor(g, E, k) { super(g); this.E = E; this.k = k; this.nb = 0; this.Y = E?.h || 0; }
   niv(y, P, o = {}) { // un étage ; le dernier s'ouvre sur la suite du trou
     this.F.y = y + this.Y; if (this.E?.o && this.nb++ === this.k) o = { ...o, out: this.E.o }; return this.etage(tour(P), o);
   }
   etage(P, o) {
     let hf = o.hf; if (o.out) { const q = this.perce(P, o.out, hf); P = q.P; hf = q.hf; }
-    return this.poly(P, { ...o, hf, bridge: false,  isl: o.isl?.map(tour) });
+    return this.poly(P, { ...o, hf, bridge: false, isl: o.isl?.map(o.ang ? L => ang(L, .08) : tour) });
   }
   perce(P, [x, f, deg = 0], hf) { // ouvre le contour dans la direction voulue, en entonnoir, avec un seuil de niveau
     const a = deg * PI / 180, d = [-sin(a), cos(a)], r = [cos(a), sin(a)], n = P.length; let B = null;
@@ -52,7 +56,7 @@ class T extends H {
   sal(n, m, o, fn) {
     const [A, B] = R[n], k = o.k || 1, q = L => L.map(p => [p[0] * m * (o.kx || 1), p[1] * k]), r = q(m > 0 ? A : B), l = q(m > 0 ? B : A).reverse(), g = this.g / 2, h = o.hf, y = this.F.y;
     const P = o.s === 0 ? [[-.8, .1], [-.65, -.15], [.65, -.15], [.8, .1], ...r, ...l] : [[-g, 0, 1], [g, 0], [g + .02, .22], ...r, ...l, [-g - .02, .22]];
-    const H0 = h && (o.s === 0 ? (u, v) => h(u * m, v) : (u, v) => h(u * m, v) * S(.05, .9, v)); this.w(0, .4); const Q = tour(P); if (o.s !== 0) for (const p of Q) if (p[1] < .6 && abs(p[0]) < g) p[0] = p[0] < 0 ? -g : g; this.etage(Q, { ...o, hf: H0, isl: o.isl?.map(L => L.map(p => [p[0] * m, p[1]])), out: o.out && [o.out[0] * m, o.out[1], (o.out[2] || 0) * m] });
+    const H0 = h && (o.s === 0 ? (u, v) => h(u * m, v) : (u, v) => h(u * m, v) * S(.05, .9, v)); this.w(0, .4); const Q = (R[n].ang ? ang : tour)(P); if (o.s !== 0) for (const p of Q) if (p[1] < .6 && abs(p[0]) < g) p[0] = p[0] < 0 ? -g : g; this.etage(Q, { ang: R[n].ang, ...o, hf: H0, isl: o.isl?.map(L => L.map(p => [p[0] * m, p[1]])), out: o.out && [o.out[0] * m, o.out[1], (o.out[2] || 0) * m] });
     this.mx = m; fn?.(this, m); this.mx = 1; this.F.y = y; for (const p of o.via || []) this.w(p[0] * m, p[1]); return o.out ? this.sors() : this;
   }
   // cascade : n paliers larges, chacun tombe sur le suivant
@@ -116,7 +120,7 @@ export const GIVRE3 = {
 };
 // Suite de chaque trou sculpté. o = sortie percée dans la dernière salle [x, f, angle], p = puits à la place de la coupe
 // [x, f, angle, hauteur d'arrivée], h = rehausse du début, s = ce qui suit.
-const ile = (x, f, a = .4, b = .4) => [[x - a, f - b * .6], [x, f - b], [x + a, f - b * .6], [x + a, f + b * .6], [x, f + b], [x - a, f + b * .6]];
+export const ile = (x, f, a = .4, b = .4) => [[x - a, f - b * .6], [x, f - b], [x + a, f - b * .6], [x + a, f + b * .6], [x, f + b], [x - a, f + b * .6]];
 const FS = {
   0: { o: [.6, 4.2], s: t => t.ess(-.9, 2.4, -.26).sal('haricot', -1, { isl: [ile(1, 4.3, .45, .4)], hf: (x, f) => .18 * S(1.6, 3, x) }, c => c.post(.1, 1.9, .14).bumper(2.5, 5.5)).cup(-3.5, 4.6) },
   2: { h: .5, o: [0, 6], s: t => t.arc(50, 1.6, -.3).sal('huit', 1, { hf: (x, f) => dome(x, f, 0, 5, .2, 1.2, .16), out: [0, 5.5] }, c => c.post(-.5, 1.6, .12).post(.5, 1.6, .12)).arc(-80, 1.5, -.45).sal('petit', 1, {}, c => c.spin(0, 1.7, 1.6, 1.2).post(.5, 2.6, .12)).cup(-.1, 3) },
