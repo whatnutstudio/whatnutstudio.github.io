@@ -119,7 +119,8 @@ export class Course {
     for (const c of raw) for (let k = 0; k < 2; k++) for (let i = c.p.length - (c.loop ? 1 : 2); i > (c.loop ? -1 : 0); i--) { const n = c.p.length, a = c.p[(i + n - 1) % n], b = c.p[i], e = c.p[(i + 1) % n]; if (b && e && (b[0] - a[0]) * (e[0] - b[0]) + (b[1] - a[1]) * (e[1] - b[1]) < 0 && min(hypot(b[0] - a[0], b[1] - a[1]), hypot(e[0] - b[0], e[1] - b[1])) < .06) { c.p.splice(i, 1); c.y.splice(i, 1); } } // petits retours en arrière aux soudures
     for (const c of raw) { const d = c.d, N = c.p.length, nr = i => { const a = c.p[i], b = c.p[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
       c.n = c.p.map((_, i) => { const a = i || c.loop ? nr((i + N - 1) % N) : nr(0), b = i < N - 1 || c.loop ? nr(i) : nr(N - 2), k = max(.45, 1 + a[0] * b[0] + a[1] * b[1]); return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); d.chains.push(c);
-        for (let i = 0; i < (c.loop ? N : N - 1); i++) { const j = (i + 1) % N, m = nr(i); this.walls.push({ ax: c.p[i][0], az: c.p[i][1], bx: c.p[j][0], bz: c.p[j][1], ya: c.y[i], yb: c.y[j], nx: m[0], nz: m[1], wh: d.wh, m: MAT[d.mat] || this.wm || MAT.bois, len: hypot(c.p[j][0] - c.p[i][0], c.p[j][1] - c.p[i][1]) || 1, e0: !c.loop && i === 0, e1: !c.loop && i === N - 2 }); }
+        const w0 = this.walls.length; for (let i = 0; i < (c.loop ? N : N - 1); i++) { const j = (i + 1) % N, m = nr(i); this.walls.push({ ax: c.p[i][0], az: c.p[i][1], bx: c.p[j][0], bz: c.p[j][1], ya: c.y[i], yb: c.y[j], nx: m[0], nz: m[1], wh: d.wh, m: MAT[d.mat] || this.wm || MAT.bois, len: hypot(c.p[j][0] - c.p[i][0], c.p[j][1] - c.p[i][1]) || 1, e0: !c.loop && i === 0, e1: !c.loop && i === N - 2 }); }
+        const S = this.walls.slice(w0), K = S.length; S.forEach((w, i) => { w.pr = i || c.loop ? S[(i + K - 1) % K] : null; w.su = i < K - 1 || c.loop ? S[(i + 1) % K] : null; }); // voisins : un joint n'est pas un coin
     }
     this.grid = new Map(); for (const w of this.walls) { const m = .3; for (let x = floor(min(w.ax, w.bx) - m); x <= floor(max(w.ax, w.bx) + m); x++)for (let z = floor(min(w.az, w.bz) - m); z <= floor(max(w.az, w.bz) + m); z++) { const k = x * 1000 + z; (this.grid.get(k) || this.grid.set(k, []).get(k)).push(w); } }
     this.cup.y = this.ground(this.cup.x, this.cup.z, this.cup.h) ?? 0; this.tee.y = this.ground(this.tee.x, this.tee.z, this.tee.y) ?? 0;
@@ -171,6 +172,9 @@ const hitN = (b, nx, ny, nz, pen, e, ux, uy, uz, ev, kind) => { // contact : rep
   if (b.form && kind !== 'sol' && -vn > .3) { const a = (Math.random() - .5) * 1.1, C = cos(a), S = sin(a), x = b.vx; b.vx = x * C + b.vz * S; b.vz = b.vz * C - x * S; const o = b.vx * nx + b.vz * nz; if (o < .1) { b.vx += nx * (.1 - o); b.vz += nz * (.1 - o); } } // balle à arêtes : elle repart un peu n'importe où
   if (-vn > (kind === 'sol' ? .8 : .05)) ev?.(kind, -vn); return -vn;
 };
+// moment exact où la balle touche un coin (x, z), entre sa position d'avant et celle de maintenant
+const coin = (x0, z0, b, x, z) => { const dx = b.x - x0, dz = b.z - z0, ex = x0 - x, ez = z0 - z, A = dx * dx + dz * dz, B = ex * dx + ez * dz, C = ex * ex + ez * ez - R * R, D = B * B - A * C; if (A < 1e-12 || C <= 0 || D < 0) return null; const t = (-B - sqrt(D)) / A; return t < 0 || t > 1 ? null : [(ex + dx * t) / R, (ez + dz * t) / R, t]; };
+const le = (w, x, z) => ((x - w.ax) * (w.bx - w.ax) + (z - w.az) * (w.bz - w.az)) / (w.len * w.len);
 // bordures : face intérieure, dessus et face extérieure, avec la position d'avant pour ne jamais passer au travers
 function bands(c, b, x0, z0, ev) {
   const L = c.grid.get(floor(b.x) * 1000 + floor(b.z)); if (!L) return;
@@ -181,10 +185,21 @@ function bands(c, b, x0, z0, ev) {
     if (!inn && s < 0 && b.y < top && (u < 0 ? w.e0 : w.e1)) { // bout de la bande : une vraie face, pas un coin vide
       const du = (u < 0 ? -u : u - 1) * w.len, dv = s - max(-WT, s), l = hypot(du, dv), g = (u < 0 ? -1 : 1) / w.len; if (l < R && l > 1e-5) hitN(b, (ex * g * du + w.nx * dv) / l, 0, (ez * g * du + w.nz * dv) / l, R - l, w.m, 0, 0, 0, ev, 'mur'); continue; }
     if (b.y < top) {
-      if (s >= -.02 || (s0 >= 0 && inn)) { let nx = b.x - px, nz = b.z - pz, l = hypot(nx, nz); if (s <= 0 || l < 1e-5) { if (!inn) continue; nx = w.nx; nz = w.nz; l = s; } else { if (l >= R) continue; nx /= l; nz /= l; } hitN(b, nx, 0, nz, R - l, w.m, 0, 0, 0, ev, 'mur'); }
+      if (s >= -.02 || (s0 >= 0 && inn)) { let nx = b.x - px, nz = b.z - pz, l = hypot(nx, nz); 
+        if (!inn) { // bout de segment : seulement si c'est un vrai coin qui dépasse, jamais au milieu d'une bande continue
+          if (s <= 0 || l < 1e-5 || l >= R) continue; const v = u < 0 ? w.pr : w.su; if (v) { const q = le(v, b.x, b.z); if (u < 0 ? q <= 1 : q >= 0) continue; } const c0 = coin(x0, z0, b, px, pz); if (c0) { nx = c0[0]; nz = c0[1]; } else { nx /= l; nz /= l; }
+        } else { nx = w.nx; nz = w.nz; l = s; const ds = s0 - s; if (ds > 1e-6 && s0 > R) { const t = (s0 - R) / ds, q = le(w, x0 + (b.x - x0) * t, z0 + (b.z - z0) * t), v = q < 0 ? w.pr : q > 1 ? w.su : null; if (v && v.nx * w.nx + v.nz * w.nz < .97) { const c0 = coin(x0, z0, b, q < 0 ? w.ax : w.bx, q < 0 ? w.az : w.bz); if (c0) { nx = c0[0]; nz = c0[1]; l = (b.x - (q < 0 ? w.ax : w.bx)) * nx + (b.z - (q < 0 ? w.az : w.bz)) * nz; if (l >= R) continue; } } } }
+        hitN(b, nx, 0, nz, R - l, w.m, 0, 0, 0, ev, 'mur'); }
       else if (inn && s0 <= -WT) hitN(b, -w.nx, 0, -w.nz, s + WT + R, w.m, 0, 0, 0, ev, 'mur');
     } else { const q = s - max(-WT, min(0, s)), h = b.y - top, l = hypot(q, h); if (l < R && l > 1e-5) hitN(b, w.nx * q / l, h / l, w.nz * q / l, R - l, .3, 0, 0, 0, ev, 'dessus'); }
   }
+}
+function surf(o, px, py, pz) { // direction et distance de la surface d'un obstacle
+  let nx, ny, nz, l;
+    if (o.type === 'sph') { const d = hypot(px, py, pz) || 1e-5; nx = px / d; ny = py / d; nz = pz / d; l = d - o.r; }
+    else if (o.type === 'cyl') { const d = hypot(px, pz) || 1e-5; if (abs(py) > o.h / 2) { const k = min(1, o.r / d); nx = px - px * k; nz = pz - pz * k; ny = py - Math.sign(py) * o.h / 2; l = hypot(nx, ny, nz) || 1e-5; nx /= l; ny /= l; nz /= l; } else { nx = px / d; ny = 0; nz = pz / d; l = d - o.r; } }
+    else { const p = rot(inv(o.q), px, py, pz), q = [max(-o.hx, min(o.hx, p[0])), max(-o.hy, min(o.hy, p[1])), max(-o.hz, min(o.hz, p[2]))]; let n = [p[0] - q[0], p[1] - q[1], p[2] - q[2]]; l = hypot(...n); if (l < 1e-6) { const a = o.hx - abs(p[0]), e = o.hz - abs(p[2]); n = a < e ? [Math.sign(p[0]) || 1, 0, 0] : [0, 0, Math.sign(p[2]) || 1]; l = -min(a, e); } else n = n.map(v => v / l); [nx, ny, nz] = rot(o.q, ...n); }
+  return [nx, ny, nz, l];
 }
 export function stepBall(c, b, dt, t, ev) {
   if (b.in || b.out) return; b.t += dt; b.cd = max(0, b.cd - dt); if (b.t > 30 && !b.rest) { if (c.ground(b.x, b.z, b.y) !== null && !b.rail && !b.air) { b.rest = true; b.vx = b.vy = b.vz = 0; } else { b.out = true; ev?.('dehors', 1); } return; } // jamais de balle sans fin
@@ -192,7 +207,7 @@ export function stepBall(c, b, dt, t, ev) {
   if (!b.ax || hypot(b.x - b.ax, b.y - b.ay, b.z - b.az) > .05) { b.ax = b.x; b.ay = b.y; b.az = b.z; b.at = 0; } else if ((b.at += dt) > 1.3 && !b.rest && !b.air && c.ground(b.x, b.z, b.y) !== null) { b.rest = true; b.vx = b.vy = b.vz = 0; return; } // arrêtée par un obstacle, même en pente
   if (b.t > 18 && !b.air) { b.rest = true; b.vx = b.vy = b.vz = 0; return; } // sécurité
   if (b.rest) { if (!c.movers.length) return; } else b.vy -= G * dt;
-  const x0 = b.x, z0 = b.z; if (!b.rest) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
+  const x0 = b.x, y0 = b.y, z0 = b.z; if (!b.rest) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
   let gr = false, gx = 0, gy = 1, gz = 0; const C = c.cup, dx = b.x - C.x, dz = b.z - C.z, cd = hypot(dx, dz);
   if (cd < CUP && b.y < C.y + R + .03 && b.y > C.y - .4) { const nx = cd > 1e-4 ? dx / cd : 1, nz = cd > 1e-4 ? dz / cd : 0, h = b.y - C.y;
     if (h > 0) { const ex = -nx * (CUP - cd), ez = -nz * (CUP - cd), l = hypot(ex, h, ez); if (l < R) { hitN(b, ex / l, h / l, ez / l, R - l, .15, 0, 0, 0, ev, 'cuve'); b.rest = false; } }
@@ -203,10 +218,8 @@ export function stepBall(c, b, dt, t, ev) {
   }
   if (!b.rest) bands(c, b, x0, z0, ev);
   // obstacles
-  let hit = false; c.pose(t); for (const o of c.cols) { const px = b.x - o.x, py = b.y - o.y, pz = b.z - o.z, br = o.type === 'sph' ? o.r : o.type === 'cyl' ? hypot(o.r, o.h / 2) : hypot(o.hx, o.hy, o.hz); if (px * px + py * py + pz * pz > (br + R) ** 2) continue; let nx, ny, nz, l;
-    if (o.type === 'sph') { const d = hypot(px, py, pz) || 1e-5; nx = px / d; ny = py / d; nz = pz / d; l = d - o.r; }
-    else if (o.type === 'cyl') { const d = hypot(px, pz) || 1e-5; if (abs(py) > o.h / 2) { const k = min(1, o.r / d); nx = px - px * k; nz = pz - pz * k; ny = py - Math.sign(py) * o.h / 2; l = hypot(nx, ny, nz) || 1e-5; nx /= l; ny /= l; nz /= l; } else { nx = px / d; ny = 0; nz = pz / d; l = d - o.r; } }
-    else { const p = rot(inv(o.q), px, py, pz), q = [max(-o.hx, min(o.hx, p[0])), max(-o.hy, min(o.hy, p[1])), max(-o.hz, min(o.hz, p[2]))]; let n = [p[0] - q[0], p[1] - q[1], p[2] - q[2]]; l = hypot(...n); if (l < 1e-6) { const a = o.hx - abs(p[0]), e = o.hz - abs(p[2]); n = a < e ? [Math.sign(p[0]) || 1, 0, 0] : [0, 0, Math.sign(p[2]) || 1]; l = -min(a, e); } else n = n.map(v => v / l); [nx, ny, nz] = rot(o.q, ...n); }
+  let hit = false; c.pose(t); for (const o of c.cols) { const px = b.x - o.x, py = b.y - o.y, pz = b.z - o.z, br = o.type === 'sph' ? o.r : o.type === 'cyl' ? hypot(o.r, o.h / 2) : hypot(o.hx, o.hy, o.hz); if (px * px + py * py + pz * pz > (br + R) ** 2) continue; let [nx, ny, nz, l] = surf(o, px, py, pz);
+    if (l < R && !b.rest && !o.move) { const ax = x0 - o.x, ay = y0 - o.y, az = z0 - o.z; if (surf(o, ax, ay, az)[3] >= R) { let u = 0, v = 1; for (let i = 0; i < 9; i++) { const m = (u + v) / 2; if (surf(o, ax + (px - ax) * m, ay + (py - ay) * m, az + (pz - az) * m)[3] < R) v = m; else u = m; } const q = surf(o, ax + (px - ax) * v, ay + (py - ay) * v, az + (pz - az) * v); [nx, ny, nz] = q; l = R + min(0, (px - ax) * (1 - v) * nx + (py - ay) * (1 - v) * ny + (pz - az) * (1 - v) * nz); } } // on revient au point de contact exact
     if (l < R) { let ux = 0, uy = 0, uz = 0; if (o.move) { const rx = px - nx * R, ry = py - ny * R, rz = pz - nz * R; ux = o.vx + o.wy * rz - o.wz * ry; uy = o.vy + o.wz * rx - o.wx * rz; uz = o.vz + o.wx * ry - o.wy * rx; } if (b.rest) { b.rest = false; b.still = 0; b.t = 0; } if (ny < .7) { const q = hypot(nx, nz) || 1; nx /= q; nz /= q; ny = 0; } hit = true; const v = hitN(b, nx, ny, nz, min(.05, R - l), o.e, ux, uy, uz, ev, o.bump ? 'champignon' : 'obstacle'); if (o.bump && v) { const s = b.vx * nx + b.vz * nz; if (s < 1.9) { b.vx += nx * (1.9 - s); b.vz += nz * (1.9 - s); } if (ev) o.kick = t; } } }
   if (hit && !b.rest) bands(c, b, x0, z0, ev); // un obstacle qui pousse ne fait pas traverser la bande
   if (b.rest) return; let v = hypot(b.vx, b.vy, b.vz);
