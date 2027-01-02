@@ -1,5 +1,6 @@
 // Les 5 mondes ; leurs trous sont dans holes2.js
 import { FORET, CIEL, LAVE, ABYSSES, GIVRE } from './holes2.js';
+import { FORET3, CIEL3, LAVE3, ABYSSES3, GIVRE3 } from './holes3.js';
 import { PARS } from './pars.js';
 export const WORLDS = [
   { id: 'foret', n: 'Le Boisé des géants', d: 'Champignons, vieux chênes et lucioles', holes: FORET },
@@ -7,5 +8,6 @@ export const WORLDS = [
   { id: 'lave', n: 'La forge du dragon', d: 'Lave, basalte et marteaux géants', holes: LAVE },
   { id: 'abysses', n: 'Les abysses', d: 'Cité engloutie, coraux et méduses', holes: ABYSSES },
   { id: 'givre', n: 'Le palais de givre', d: 'Neige, cristaux et aurores boréales', holes: GIVRE }];
+[FORET3, CIEL3, LAVE3, ABYSSES3, GIVRE3].forEach((R, i) => { for (const k in R) WORLDS[i].holes[k] = R[k]; }); // les trous sculptés remplacent les anciens
 WORLDS.forEach((w, i) => w.holes.forEach((o, k) => o.par = PARS[i]?.[k] || 3));
 export const build = (w, h) => { const o = WORLDS[w].holes[h], c = o.make().dress(w).done(); c.name = o.n; c.par = o.par; return c; };

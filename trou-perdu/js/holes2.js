@@ -1,7 +1,7 @@
 // Les 90 trous. Chaque trou s'assemble comme un chemin de fer : un morceau s'accroche au bout du précédent.
 import { Course } from './course.js';
 const { sin, cos, PI, hypot, abs, sqrt } = Math, rad = d => d * PI / 180;
-class H extends Course {
+export class H extends Course {
   constructor(g = 1, plan = null) { super(); this.g = g; this.way = []; this.plan = plan; this.rec = []; }
   // Chaque morceau annonce son entrée et sa sortie ({ w } = salle, { g } = allée, null = mur fermé).
   // Au deuxième passage, on connaît les voisins : deux salles qui se suivent s'ouvrent à la même largeur.
@@ -93,7 +93,7 @@ export const CIEL = [
   h('Le double looping', t => t.dep(1.5).turbo().loup(.8).go(.5).turbo().loup(-.8).go(.6).arc(70, 1.4).green(3.2, 2.6, .6, 2.5, c => c.post(0, 1.1, .13, 1).mur(.1, 1.7, 1.3, 1.7)), .8),
   h("La grand' roue", t => t.dep().ds(2, 0, (c, k) => c.spin(0, k, 2.8, .9).box(0, k, .3, .3, .35, 45), { via: [[-.2, .8], [.9, 1.2]] }).go(.5).ds(2, 180, (c, k) => c.ring(0, k, 1.1, [[0, 60], [180, 60]], .6).post(0, k, .2, .5), { via: [[1.4, 1.9], [0, 3.4]] }).saut(.75).green(3, 2.4, 0, 2.3, c => c.spin(0, 1.6, 1.6, -1.2), { s: 0 })),
   h('Pluie de colonnettes', t => t.dep().rm(4.4, 2.6, c => c.picots(6, 5, .5, .7, .58, .05), { dy: -.35 }).arc(-90, 1.4).rm(2.6, 2.2, c => c.picots(3, 4, .5, .7, .6, .05)).green(2.4, 2.2, .5, 1.7, c => c.eau(-.5, 1.5, .35))),
-  h('La passerelle du brave', t => t.dep().ess(1.3, 3, 0, { wall: false, u: .05 }).racc(1).arc(90, 1.7).rm(2, 2, c => c.spin(0, 1, 1.4, 1.2)).go(1.6, 0, { wall: false, u: .03 }).green(2.6, 2.4, .5, 1.9, c => c.post(0, 1.1, .13, 1)), .9),
+  h('La passerelle du brave', t => t.dep().ess(1.3, 3, 0, { wall: false, u: .1 }).racc(1).arc(90, 1.7).rm(2, 2, c => c.spin(0, 1, 1.4, 1.2)).go(1.6).green(2.6, 2.4, .5, 1.9, c => c.post(0, 1.1, .13, 1)), 1.05),
   h('Le trampoline des nuages', t => t.dep().rm(4.6, 2.2, c => c.pad(0, 1.4, 4.4, .42).barre(2.2, 2.2).pad(0, 3, 4.4, .42).barre(2.2, 3.8)).arc(-60, 1.4).green(3, 2.6, .5, 2.2, c => c.zone('sable', .7, 1.3, .35).mound(-.5, 1.6, .7, .12))),
   h('Le labyrinthe blanc', t => t.dep().rm(5.4, 3, c => c.porte(3, 1, .9, .95).mur(.2, 1, .2, 1.4).porte(3, 2.1, -.9, .95).porte(3, 3.2, .4, .95).porte(3, 4.3, -.9, .95), { via: [[.9, .9], [.9, 1.4], [-.9, 1.9], [.3, 2.9], [-.95, 4.2]] }).go(.6).green(2.6, 2.6, .8, 1.9, c => c.mur(.1, 1.2, 1.25, 1.2))),
   h("La spirale d'argent", t => t.dep(1.5, 1.9, 2.2).go(.4).arc(90, 2, -.5, { u: .1 }).arc(90, 2, -.5, { u: .1 }).rm(1.8, 1.8, c => c.post(0, .9, .14, 1)).arc(-90, 1.8, -.6, { u: .1 }).arc(-90, 1.8, -.6, { u: .1 }).go(.5).dgreen(1.6, 0, .2, (c, k) => c.ring(0, k + .2, .8, [[-90, 80], [90, 60]]))),
@@ -104,7 +104,7 @@ export const CIEL = [
 export const LAVE = [
   h('La gueule du dragon', t => { t.dep().rm(4.6, 1.8, c => c.fang(-.5, 1.1, .8, 3, 0).fang(.5, 1.1, .8, 3, .5).fang(0, 2.6, .75, 2.6, .25).porte(1.8, 2.6, 0, .75).fang(-.5, 3.7, .8, 2.8, .5).fang(.5, 3.7, .8, 2.8, 0)); t.prop('machoire', 0, 3); return t.saut(.8, .42, 6.6, (c, f) => c.pend(0, f, .75, 2.6, 0, .4)).green(3, 2.4, .5, 2.4, c => c.eau(-.55, 2, .35), { s: 0 }); }),
   h('Les marteaux', t => t.dep().rm(4.6, 1.7, c => c.pend(0, 1, .8, 3).pend(0, 2.3, .8, 2.6, .3).pend(0, 3.6, .8, 2.2, .6)).arc(90, 1.4).rm(2.4, 1.7, c => c.pend(0, 1.2, .8, 2)).green(2.4, 2.2, -.5, 1.7, c => c.mur(-1.1, 1, -.1, 1))),
-  h('La rivière de lave', t => t.dep().ess(1.4, 2.8, 0, { wall: false, u: .07 }).racc(1).ess(-1.4, 2.8).green(2.8, 2.6, 0, 2.2, c => c.bumper(0, 1.4).eau(-.8, 1.7, .32).eau(.8, 1.7, .32))),
+  h('La rivière de lave', t => t.dep().ess(1.4, 2.8, 0, { wall: false, u: .12 }).racc(1).ess(-1.4, 2.8).green(2.8, 2.6, 0, 2.2, c => c.bumper(0, 1.4).eau(-.8, 1.7, .32).eau(.8, 1.7, .32))),
   h('La tuyauterie', t => { let a, b; t.dep().rm(3.2, 3, c => { a = c.pos(-1, 2.92); b = c.pos(1, 2.92); c.porte(2.9, 1.6, 0, 1.6).mound(0, 1.2, .6, .08); }, { g: .8 }).arc(45, 1.4).arc(-90, 1.4).arc(45, 1.4); t.tuy(a, t.posN(-1, .8), .9, .4).tuy(b, t.posN(1, .8), .6); return t.green(3.6, 3.2, 1, 2.9, c => c.post(-.3, 1.8, .13, .6).zone('sable', -.9, 2.6, .5).mur(.4, 2, 1.6, 2)); }),
   h("L'enclume", t => t.dep().ds(2.1, 0, (c, k) => c.box(0, k, .9, .5, .4, 0, 'enclume').bumper(-1.1, k + .8).bumper(.8, k + 1.1, .13), { via: [[.9, 1.1]] }).saut(.75).rm(3, 2, c => c.pend(0, 1.3, .8, 2.6).pend(0, 2.2, .8, 2.2, .4), { s: 0 }).arc(-80, 1.4).green(2.4, 2.4, .4, 1.8, c => c.box(0, 1, .9, .45, .4, 0, 'enclume'))),
   h('Le nid du dragon', t => t.dep(1.6).turbo().loup(-.85).go(.6).arc(50, 1.4).rm(2.4, 2.2, c => c.pend(0, 1.2, .8, 2.4)).arc(-50, 1.4).go(1.2, .4).dgreen(1.9, 0, 0, (c, k) => c.mound(0, k, 1.4, -.22, .3).colonnes(0, k, 1.35, 6, .12, 0, .6)), .85),
