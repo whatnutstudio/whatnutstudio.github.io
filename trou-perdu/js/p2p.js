@@ -15,8 +15,10 @@ function table(me, hub) { // qui est là, et l'état que chacun partage
   const send = (q, m) => { if (q?.open) q.send(m); }, cast = (m, but) => { for (const [id, q] of links) if (id !== but) send(q, m); };
   const end = () => { if (dead) return; dead = true; for (const s of subs.splice(0)) s.err?.(); };
   put(me, {}, true);
-  const t = { put, drop, send, cast, end, links, all, me, stop() { }, tick(c) { const d = c - Date.now(); off = off === null ? d : Math.max(off - 2, d); } };
+  let ecoute = null; const t = { put, drop, send, cast, end, links, all, me, stop() { }, voix(id, d) { if (!dead && !bad(d)) ecoute?.(id, d); }, tick(c) { const d = c - Date.now(); off = off === null ? d : Math.max(off - 2, d); } };
   t.ns = {
+    me, ice: OPTS.config, onSignal(fn) { ecoute = fn; }, // mise en contact directe de deux joueurs (chat vocal)
+    signal(to, d) { if (!dead) send(hub ? links.get(to) : links.get('hub'), { t: 'v', to, id: me, d }); },
     peers: () => [...all.values()], now: () => Date.now() + (off || 0), // heure du centre : les obstacles bougent pareil chez tout le monde
     async presence(d) { if (dead) throw { code: 'closed' }; put(me, d); const m = { t: 'p', id: me, d }; hub ? cast(m) : send(links.get('hub'), m); },
     onPeers(fn, err) { subs.push({ fn, err }); for (const p of all.values()) ch.joined.set(p.peer, p); flush(); },
@@ -38,7 +40,7 @@ async function create(code) {
   p.on('connection', q => {
     const id = 'g' + Math.random().toString(36).slice(2, 10);
     q.on('open', () => { if (T.all.size >= MAX) { T.send(q, { t: 'full' }); setTimeout(() => q.close(), 500); return; } T.links.set(id, q); T.put(id, {}, true); T.send(q, { t: 'hi', you: id, c: Date.now(), all: [...T.all.values()].map(o => [o.peer, o.presence]) }); T.cast({ t: 'p', id, d: {} }, id); });
-    q.on('data', m => { if (!T.links.has(id) || !fits(m) || m.t !== 'p') return; T.put(id, m.d); T.cast({ t: 'p', id, d: m.d }, id); });
+    q.on('data', m => { if (!T.links.has(id) || bad(m)) return; if (m.t === 'v') { if (bad(m.d) || JSON.stringify(m.d).length > 20000) return; m.to === T.me ? T.voix(id, m.d) : T.send(T.links.get(String(m.to)), { t: 'v', id, d: m.d }); return; } if (!fits(m) || m.t !== 'p') return; T.put(id, m.d); T.cast({ t: 'p', id, d: m.d }, id); });
     watch(q, () => { if (T.links.delete(id)) { T.drop(id); T.cast({ t: 'x', id }); } }, 14);
   });
   return T.ns;
@@ -56,7 +58,7 @@ async function join(code, say, limit = 70000) { // réessaie seule, et passe par
       q.on('data', m => {
         if (bad(m) || (!T && q !== cur) || (T && T.links.get('hub') !== q)) return; if (m.t === 'full') return fail('full');
         if (m.t === 'hi' && !T) { done = true; clearTimeout(timer); T = table(String(m.you), false); T.tick(+m.c || Date.now()); T.links.set('hub', q); T.stop = () => p.destroy(); for (const [id, d] of m.all) if (id !== T.me) T.put(String(id), d, true); watch(q, () => T.end(), 25); ok(T.ns); }
-        else if (T && m.t === 'p' && m.id !== T.me) T.put(String(m.id), m.d); else if (T && m.t === 'x') T.drop(String(m.id)); else if (T && m.t === '.' && typeof m.c === 'number') T.tick(m.c);
+        else if (T && m.t === 'p' && m.id !== T.me) T.put(String(m.id), m.d); else if (T && m.t === 'v') T.voix(String(m.id), m.d); else if (T && m.t === 'x') T.drop(String(m.id)); else if (T && m.t === '.' && typeof m.c === 'number') T.tick(m.c);
       }); q.on('error', () => { });
     };
     p.on('error', e => { if (done) return; if (e.type === 'peer-unavailable') { if (++miss >= 3 && why === 'absent') fail('no_room'); } else if (e.type === 'browser-incompatible') fail('blocked'); }); next();
